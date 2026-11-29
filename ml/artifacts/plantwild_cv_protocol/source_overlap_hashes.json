@@ -1,0 +1,24 @@
+{
+  "pixel_hash_algorithm": "sha256_rgb_v1",
+  "pixel_sha256": [],
+  "provenance": {
+    "source_dataset": "local PlantVillage all available splits",
+    "source_splits": [
+      "train",
+      "val",
+      "test"
+    ],
+    "source_n": 54381,
+    "source_split_counts": {
+      "test": 10878,
+      "train": 39170,
+      "val": 4333
+    },
+    "target_n": 7453,
+    "matched_unique_hashes": 0,
+    "matched_target_n": 0,
+    "conservative_scope": "all PV splits, not only the original checkpoint training subset",
+    "intersection_only": true,
+    "limitation": "Exact decoded RGB matches only; near duplicates, crops and resized copies may remain."
+  }
+}
