@@ -636,8 +636,8 @@ def main(argv=None) -> int:
         if len(classes) != 38 or len(set(classes)) != 38 or not all(isinstance(c, str) for c in classes):
             raise ValueError("Checkpoint must have 38 unique ordered class names")
         model_name = str(ck.get("args", {}).get("model") or ckpt.parent.name.rsplit("_", 2)[0]).lower()
-        if model_name != "swin_t":
-            raise ValueError("This fixed protocol requires a Swin-T PlantVillage checkpoint")
+        if model_name not in ("swin_t", "resnet18"):
+            raise ValueError("This fixed protocol requires a Swin-T or ResNet18 PlantVillage checkpoint")
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         log(f"PlantWild supervised adaptation: model={model_name}, device={device}, is_smoke={args.is_smoke}, prepare_only={args.prepare_only}")
         log("Exact-file/RGB audit first; no claim to eliminate resized/cropped/same-leaf near duplicates.")
