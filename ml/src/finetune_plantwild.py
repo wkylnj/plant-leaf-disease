@@ -349,35 +349,41 @@ def predict(model, loader, device, num_classes: int) -> tuple[np.ndarray, np.nda
     return probs, y
 
 
-def save_oof(out_dir: Path, stem: str, rows: list[dict], zs: np.ndarray,
+def save_oof(out_dir: Path, stem: str, rows: list[dict], zs: np.ndarray | None,
              ft: np.ndarray, classes: list[str]) -> None:
     expected = (len(rows), len(classes))
-    if zs.shape != expected or ft.shape != expected:
+    if ft.shape != expected or (zs is not None and zs.shape != expected):
         raise ValueError(f"OOF probability shape mismatch: expected {expected}")
-    zs_order = np.argsort(-zs, axis=1, kind="stable")[:, :3]
     ft_order = np.argsort(-ft, axis=1, kind="stable")[:, :3]
+    zs_order = None if zs is None else np.argsort(-zs, axis=1, kind="stable")[:, :3]
     csv_rows = []
     for i, row in enumerate(rows):
-        zp, fp = int(zs_order[i, 0]), int(ft_order[i, 0])
-        csv_rows.append({
-            **{key: row[key] for key in FOLD_FIELDS},
-            "zs_pred": zp, "zs_conf": float(zs[i, zp]),
-            "zs_top3": ";".join(str(int(k)) for k in zs_order[i]),
-            "ft_pred": fp, "ft_conf": float(ft[i, fp]),
-            "ft_top3": ";".join(str(int(k)) for k in ft_order[i]),
-        })
+        fp = int(ft_order[i, 0])
+        record = {**{key: row[key] for key in FOLD_FIELDS}}
+        if zs_order is None:
+            record.update({"zs_pred": "", "zs_conf": "", "zs_top3": ""})
+        else:
+            zp = int(zs_order[i, 0])
+            record.update({"zs_pred": zp, "zs_conf": float(zs[i, zp]),
+                           "zs_top3": ";".join(str(int(k)) for k in zs_order[i])})
+        record.update({"ft_pred": fp, "ft_conf": float(ft[i, fp]),
+                       "ft_top3": ";".join(str(int(k)) for k in ft_order[i])})
+        csv_rows.append(record)
     csv_name = "oof.csv" if not stem else f"{stem}_oof.csv"
     npz_name = "probabilities.npz" if not stem else f"{stem}_probabilities.npz"
     write_csv(out_dir / csv_name, OOF_FIELDS, csv_rows)
-    np.savez_compressed(
-        out_dir / npz_name, classes=np.asarray(classes),
-        relative_path=np.asarray([r["relative_path"] for r in rows]),
-        sample_id=np.asarray([r["sample_id"] for r in rows]),
-        pixel_sha256=np.asarray([r["pixel_sha256"] for r in rows]),
-        fold=np.asarray([r["fold"] for r in rows], dtype=np.int64),
-        true_index=np.asarray([r["true_index"] for r in rows], dtype=np.int64),
-        zs_probs=zs, ft_probs=ft,
-    )
+    payload = {
+        "classes": np.asarray(classes),
+        "relative_path": np.asarray([r["relative_path"] for r in rows]),
+        "sample_id": np.asarray([r["sample_id"] for r in rows]),
+        "pixel_sha256": np.asarray([r["pixel_sha256"] for r in rows]),
+        "fold": np.asarray([r["fold"] for r in rows], dtype=np.int64),
+        "true_index": np.asarray([r["true_index"] for r in rows], dtype=np.int64),
+        "ft_probs": ft,
+    }
+    if zs is not None:
+        payload["zs_probs"] = zs
+    np.savez_compressed(out_dir / npz_name, **payload)
 
 
 def run_fold(fold, model_name, state_dict, classes, items, rows, fold_of,
@@ -404,15 +410,28 @@ def run_fold(fold, model_name, state_dict, classes, items, rows, fold_of,
     # load_state_dict copies the source tensors; the checkpoint state is never
     # optimised or replaced by a model from an earlier fold.
     model, _meta = build_model(model_name, len(classes), pretrained=False)
-    model.load_state_dict(state_dict, strict=True)
+    if args.init == "scratch":
+        # M-11 control: identical architecture/optimiser/data, but no PlantVillage
+        # weights. torchvision's default init is used as-is.
+        log(f"Fold {fold}: random init (scratch control); n_train={len(tr_idx)}, "
+            f"n_val={len(va_idx)}, seed={fold_seed}")
+    else:
+        model.load_state_dict(state_dict, strict=True)
+        log(f"Fold {fold}: reset PV weights; n_train={len(tr_idx)}, n_val={len(va_idx)}, seed={fold_seed}")
     model.to(device)
-    log(f"Fold {fold}: reset PV weights; n_train={len(tr_idx)}, n_val={len(va_idx)}, seed={fold_seed}")
-    zs, y = predict(model, val_loader, device, len(classes))
     expected_y = np.asarray([r["true_index"] for r in val_rows], dtype=np.int64)
-    if not np.array_equal(y, expected_y):
-        raise ValueError("Validation loader order disagrees with manifest order")
-    zs_metrics = prediction_metrics(zs, y, classes)
-    log(f"Fold {fold}: zeroshot top1={zs_metrics['top1_acc']:.6f} (n={len(y)})")
+    if args.init == "scratch":
+        # A randomly initialised model has no meaningful zero-shot baseline; the
+        # "before" reference for this control is the PV-initialised run instead.
+        zs = None
+        zs_metrics = None
+        log(f"Fold {fold}: zeroshot skipped (scratch init has no prior)")
+    else:
+        zs, y = predict(model, val_loader, device, len(classes))
+        if not np.array_equal(y, expected_y):
+            raise ValueError("Validation loader order disagrees with manifest order")
+        zs_metrics = prediction_metrics(zs, y, classes)
+        log(f"Fold {fold}: zeroshot top1={zs_metrics['top1_acc']:.6f} (n={len(y)})")
 
     backbone, head = split_param_groups(model, model_name)
     optimizer = torch.optim.AdamW(
@@ -462,12 +481,14 @@ def run_fold(fold, model_name, state_dict, classes, items, rows, fold_of,
     ft_metrics = prediction_metrics(ft, ft_y, classes)
     result = {"fold": fold, "seed": fold_seed, "n_train": len(tr_idx),
               "n_val": len(va_idx), "epochs_ran": args.epochs,
+              "init": args.init,
               "selection": "fixed final epoch; validation never used for selection",
               "training_s": time.perf_counter() - started, "history": history,
               "zeroshot": zs_metrics, "finetuned": ft_metrics}
     write_json(out_dir / f"fold_{fold}_summary.json", result)
     save_oof(out_dir, f"fold_{fold}", val_rows, zs, ft, classes)
-    log(f"Fold {fold} final: zs_top1={zs_metrics['top1_acc']:.6f}, ft_top1={ft_metrics['top1_acc']:.6f}")
+    zs_text = f"{zs_metrics['top1_acc']:.6f}" if zs_metrics else "n/a"
+    log(f"Fold {fold} final: zs_top1={zs_text}, ft_top1={ft_metrics['top1_acc']:.6f}")
     del model, optimizer, scheduler, scaler, train_loader, val_loader
     if device.type == "cuda":
         torch.cuda.empty_cache()
@@ -498,34 +519,39 @@ def collect_results(results, classes, out_dir):
     all_rows, zs_arrays, ft_arrays = [], [], []
     for result, rows, zs, ft in results:
         all_rows.extend(rows)
-        zs_arrays.append(zs)
+        if zs is not None:
+            zs_arrays.append(zs)
         ft_arrays.append(ft)
     if len({r["sample_id"] for r in all_rows}) != len(all_rows):
         raise ValueError("Duplicate sample_id in combined OOF")
     if len({r["pixel_sha256"] for r in all_rows}) != len(all_rows):
         raise ValueError("Duplicate RGB pixels in combined OOF")
-    zs, ft = np.concatenate(zs_arrays), np.concatenate(ft_arrays)
+    ft = np.concatenate(ft_arrays)
+    # Scratch control has no zero-shot stage: keep zs absent rather than inventing one.
+    zs = np.concatenate(zs_arrays) if len(zs_arrays) == len(results) else None
     y = np.asarray([r["true_index"] for r in all_rows], dtype=np.int64)
     save_oof(out_dir, "", all_rows, zs, ft, classes)
-    summaries = {}
-    for kind, probs in (("zeroshot", zs), ("finetuned", ft)):
+    summaries = {"zeroshot": None, "paired_delta": None}
+    kinds = [("finetuned", ft)] if zs is None else [("zeroshot", zs), ("finetuned", ft)]
+    for kind, probs in kinds:
         per_fold = [{"fold": r[0]["fold"], **r[0][kind]} for r in results]
         fold_mean, fold_std = fold_statistics(per_fold)
         summaries[kind] = {"per_fold": per_fold, "fold_mean": fold_mean,
                            "fold_std": fold_std, "std_ddof": 1,
                            "std_note": "One observed fold has undefined sample std; represented as 0, not a variance estimate.",
                            "overall_oof": prediction_metrics(probs, y, classes)}
-    deltas = [{"fold": r[0]["fold"], **metric_delta(r[0]["finetuned"], r[0]["zeroshot"])}
-              for r in results]
-    delta_mean, delta_std = fold_statistics(deltas)
-    summaries["paired_delta"] = {
-        "direction": "finetuned minus zeroshot on identical held-out samples",
-        "per_fold": deltas, "fold_mean": delta_mean, "fold_std": delta_std,
-        "std_ddof": 1, "folds_better_top1": sum(d["top1_acc"] > 0 for d in deltas),
-        "n_folds": len(deltas),
-        "overall_oof": metric_delta(summaries["finetuned"]["overall_oof"],
-                                    summaries["zeroshot"]["overall_oof"]),
-    }
+    if zs is not None:
+        deltas = [{"fold": r[0]["fold"], **metric_delta(r[0]["finetuned"], r[0]["zeroshot"])}
+                  for r in results]
+        delta_mean, delta_std = fold_statistics(deltas)
+        summaries["paired_delta"] = {
+            "direction": "finetuned minus zeroshot on identical held-out samples",
+            "per_fold": deltas, "fold_mean": delta_mean, "fold_std": delta_std,
+            "std_ddof": 1, "folds_better_top1": sum(d["top1_acc"] > 0 for d in deltas),
+            "n_folds": len(deltas),
+            "overall_oof": metric_delta(summaries["finetuned"]["overall_oof"],
+                                        summaries["zeroshot"]["overall_oof"]),
+        }
     return len(all_rows), summaries
 
 
@@ -551,6 +577,8 @@ def parse_args(argv=None):
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--label-smoothing", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--init", choices=("pv", "scratch"), default="pv",
+                        help="pv=PlantVillage weights (main experiment); scratch=random init (M-11 control)")
     parser.add_argument("--limit-per-class", type=int, default=0, help="Post-audit deterministic first N paths per class; smoke")
     parser.add_argument("--limit-batches", type=int, default=0, help="Max training batches per epoch; validation is never truncated")
     args = parser.parse_args(argv)
@@ -569,6 +597,8 @@ def parse_args(argv=None):
     standard = {"folds": 5, "epochs": 4, "img_size": 224, "batch_size": 64,
                 "backbone_lr": 1e-4, "head_lr": 1e-3, "weight_decay": 1e-4,
                 "label_smoothing": 0.1, "seed": 42}
+    # --init is an experimental arm, not a protocol deviation: both "pv" and
+    # "scratch" run the identical folds/epochs/optimiser. Do not mark it smoke.
     reasons = [f"nonstandard_{key}" for key, value in standard.items() if getattr(args, key) != value]
     reasons.extend(key for key in ("limit_per_class", "limit_batches", "prepare_only") if getattr(args, key))
     if 0 < args.folds_to_run < args.folds:
@@ -630,18 +660,29 @@ def main(argv=None) -> int:
                        "val_transform": "build_transforms(img_size, train=False)",
                        "head_classes": 38, "fold_seed": "seed + zero-based fold index",
                        "selection": "Fixed final epoch; no early stopping or validation tuning",
-                       "deterministic_algorithms": True, "cuda_amp": device.type == "cuda"})
+                       "deterministic_algorithms": True, "cuda_amp": device.type == "cuda",
+                       "init": args.init})
         source_info = audit["source_hashes"]
+        scratch = args.init == "scratch"
         summary = {
-            "schema_version": 1, "experiment": "supervised_domain_adaptation",
-            "setting_note": "Target-domain labels are used in training folds; not zero-shot generalisation. Baseline and finetuned predictions use the same held-out samples and 38-class output.",
+            "schema_version": 1,
+            "experiment": "scratch_control" if scratch else "supervised_domain_adaptation",
+            "setting_note": ("Random initialisation; PlantVillage weights are NOT used. "
+                             "Identical folds/epochs/optimiser to the supervised-adaptation run. "
+                             "This is the M-11 control that separates pretraining from target data."
+                             if scratch else
+                             "Target-domain labels are used in training folds; not zero-shot generalisation. "
+                             "Baseline and finetuned predictions use the same held-out samples and 38-class output."),
             "dataset": "PlantWild v1 mapped subset", "model": model_name,
             "status": "prepared_only" if args.prepare_only else "completed",
             "is_smoke": args.is_smoke, "smoke_reasons": args.smoke_reasons,
             "classes": classes, "config": config, "fold_plan": fold_plan,
-            "source_checkpoint": {"dataset": "PlantVillage", "name": ckpt.name,
-                                  "run_name": ckpt.parent.name, "sha256": file_sha256(ckpt),
-                                  "epoch": ck.get("epoch"), "pv_val_acc": ck.get("val_acc")},
+            "source_checkpoint": ({"dataset": "none", "init": "torchvision default",
+                                   "name": None, "run_name": None, "sha256": None,
+                                   "epoch": None, "pv_val_acc": None} if scratch else
+                                  {"dataset": "PlantVillage", "name": ckpt.name,
+                                   "run_name": ckpt.parent.name, "sha256": file_sha256(ckpt),
+                                   "epoch": ck.get("epoch"), "pv_val_acc": ck.get("val_acc")}),
             "data": {key: audit[key] for key in (
                 "n_scanned_mapped", "n_retained_before_smoke_limit", "n_retained",
                 "n_target_classes", "status_counts", "missing_pv_classes",
@@ -693,8 +734,10 @@ def main(argv=None) -> int:
                                          "per_fold_pattern": "fold_<zero_based_fold>_{oof.csv,probabilities.npz,history.json,summary.json}"})
             if not args.is_smoke and (len(results) != args.folds or n_oof != len(items)):
                 raise ValueError("Full protocol did not evaluate every retained sample exactly once")
+            zs_text = (f"{summary['zeroshot']['overall_oof']['top1_acc']:.6f}"
+                       if summary.get("zeroshot") else "n/a")
             log(f"OOF complete: folds={len(results)}, n={n_oof}; "
-                f"zs_top1={summary['zeroshot']['overall_oof']['top1_acc']:.6f}, "
+                f"zs_top1={zs_text}, "
                 f"ft_top1={summary['finetuned']['overall_oof']['top1_acc']:.6f}")
         write_json(out_dir / "summary.json", summary)
         log("RESULT_JSON_BEGIN")
