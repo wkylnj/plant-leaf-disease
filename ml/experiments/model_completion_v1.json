@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "suite": "model_completion_v1",
+  "status": "planned",
+  "source_revision": "5230f0d2a37d244367566395c57574fba0251565",
+  "dataset": {"repo_id": "GVJahnavi/PlantVillage_dataset", "revision": "b145ef8c3e36ef8ed9e5fcc6ae53f2347e1074dc", "parquet_files": ["data/train-00000-of-00002.parquet", "data/train-00001-of-00002.parquet", "data/test-00000-of-00001.parquet"], "split_seed": 42, "validation_ratio": 0.1, "expected_counts": {"train": 39170, "val": 4333, "test": 10878}, "classes": 38, "policy": "Fixed original test split; stratified train/validation split; new runs only, separate from historical global-random split."},
+  "common": {"epochs": 15, "warmup_epochs": 2, "batch_size": 32, "lr": 0.0003, "weight_decay": 0.05, "label_smoothing": 0.1, "img_size": 224, "seed": 42, "num_workers": 2, "strong_aug": true, "balanced_sampling": false, "pretrained": true},
+  "matrix_batches": {"matrix-a": ["resnet18", "resnet50", "swin_t"], "matrix-b": ["mobilenet_v3_large", "efficientnet_b0", "shufflenet_v2_x1_0"]},
+  "sensitivity": {"model": "resnet18", "learning_rates": [0.0001, 0.0003, 0.001], "image_sizes": [224, 288], "seed": 42, "reuse_matrix_baseline": true},
+  "multiseed": {"models": "Top two of the six new matrix runs by best validation accuracy", "selection_tie_break": "fewer parameters, then model name", "seeds": [42, 43, 44], "reuse_matrix_seed42": true, "test_results_used_for_selection": false},
+  "scratch": {"model": "resnet18", "seed": 42, "pretrained": false, "other_settings": "identical to matrix ResNet18; fixed 15-epoch budget, not a convergence comparison"},
+  "selection_policy": "Select epoch and models using validation only. All learning rates/resolutions/seeds are frozen before these new runs. Do not choose experimental additions from test results.",
+  "execution_policy": "Kaggle GPU only; no local training; immutable code and data revisions; each run exports checkpoint, full config, history, test probabilities, independently recomputed metrics and SHA256 manifest. GPU kernel completion alone is not experiment acceptance.",
+  "delivery_requirements": ["M-08: six completed matrix runs on identical split and training budget", "M-09: full 3-learning-rate by 2-resolution ResNet18 grid", "M-10: validation-selected top two models, three seeds each, sample standard deviation", "M-11: PlantVillage ResNet18 scratch control in addition to existing PlantWild control", "PlantWild ResNet18 five-fold pv/scratch control with independent verification", "Near-duplicate audit and resulting evaluation sensitivity treatment", "Final target-domain checkpoint with clear trained-on and held-out evaluation provenance", "ONNX export checked on real images; INT8 size, latency and accuracy comparison", "Model experiment index, machine-readable acceptance evidence and reproducible commands"]
+}
