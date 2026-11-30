@@ -63,6 +63,10 @@ desktop.ini
 .idea/
 *.swp
 
+# ===== 文档导出件 =====
+# 周报/心得导出给老师或平台的 PDF，源文件是 md，PDF 不入库
+docs/周报/*.pdf
+
 # ===== 本机临时文件 =====
 # ACL 修复的备份，与项目无关
 _acl-recovery/
