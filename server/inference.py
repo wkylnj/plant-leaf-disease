@@ -65,7 +65,7 @@ def preprocess(img_bytes: bytes, img_size: int = 224) -> np.ndarray:
         nw, nh = scale, max(scale, int(round(h * scale / w)))
     else:
         nh, nw = scale, max(scale, int(round(w * scale / h)))
-    img = img.resize((nw, nh), Image.BILINEAR)
+    img = img.resize((nw, nh), Image.BICUBIC)
     left, top = (nw - img_size) // 2, (nh - img_size) // 2
     img = img.crop((left, top, left + img_size, top + img_size))
 
