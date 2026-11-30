@@ -96,7 +96,8 @@ def main(argv=None) -> int:
                 "weight_decay", "label_smoothing", "seed"):
         require(pv["summary"]["config"][key] == scratch["summary"]["config"][key],
                 f"config differs between runs: {key}")
-    require(pv["summary"]["config"].get("init") == "pv", "first run is not --init pv")
+    # Runs produced before --init existed carry no "init" key; absent means PV weights.
+    require(pv["summary"]["config"].get("init", "pv") == "pv", "first run is not --init pv")
     require(scratch["summary"]["config"].get("init") == "scratch", "second run is not --init scratch")
     require(pv["summary"]["experiment"] == "supervised_domain_adaptation",
             "first run is not the supervised-adaptation experiment")

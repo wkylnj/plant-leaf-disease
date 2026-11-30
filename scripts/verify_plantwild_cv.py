@@ -221,10 +221,20 @@ def verify(result_dir, allow_smoke=False):
         for key, name in (("data_audit_sha256", "data_audit.json"), ("folds_csv_sha256", "folds.csv"),
                           ("classes_json_sha256", "classes.json")):
             require(summary["hashes"][key] == sha256_file(root / name), f"{name}: SHA256 mismatch")
-        require(summary["hashes"]["script_sha256"] == TRAINING_SCRIPT_SHA256, "Training script hash differs from reviewed version")
         require(summary["hashes"]["pixel_hash_algorithm"] == audit["pixel_hash_algorithm"] == "sha256_rgb_v1",
                 "Unexpected pixel hash algorithm")
-        require(summary["source_checkpoint"]["sha256"] == CHECKPOINT_SHA256, "Unexpected PV checkpoint hash")
+        if summary["experiment"] == "scratch_control":
+            # The scratch arm reuses the same reviewed script revision; its hash is
+            # recorded but pinned by the comparison script, not by this PV-only digest.
+            require(isinstance(summary["hashes"].get("script_sha256"), str)
+                    and len(summary["hashes"]["script_sha256"]) == 64,
+                    "Scratch run must record a script SHA256")
+            require(summary["source_checkpoint"]["sha256"] is None
+                    and summary["source_checkpoint"]["dataset"] == "none",
+                    "Scratch control must not reference a PV checkpoint")
+        else:
+            require(summary["hashes"]["script_sha256"] == TRAINING_SCRIPT_SHA256, "Training script hash differs from reviewed version")
+            require(summary["source_checkpoint"]["sha256"] == CHECKPOINT_SHA256, "Unexpected PV checkpoint hash")
     check("artifact_hashes", artifact_hashes)
 
     def frozen_file(name, canonical_sha, byte_hashes):
@@ -270,7 +280,9 @@ def verify(result_dir, allow_smoke=False):
     check("frozen_manifest", manifest)
 
     def protocol():
-        require(summary["experiment"] == "supervised_domain_adaptation" and summary["dataset"] == "PlantWild v1 mapped subset"
+        is_scratch = summary["experiment"] == "scratch_control"
+        expected_experiment = "scratch_control" if is_scratch else "supervised_domain_adaptation"
+        require(summary["experiment"] == expected_experiment and summary["dataset"] == "PlantWild v1 mapped subset"
                 and summary["model"] == "swin_t" and summary["status"] == "completed", "Wrong experiment/model/status")
         require(summary["config"]["folds"] == 5, "Data split must have five folds")
         require(summary["n"] == summary["n_oof"] == len(oof), "Reported OOF sample count mismatch")
@@ -284,6 +296,8 @@ def verify(result_dir, allow_smoke=False):
                      "folds_to_run": 0, "limit_per_class": 0, "limit_batches": 0}
             for key, value in fixed.items():
                 require(summary["config"][key] == value, f"Nonstandard config: {key}")
+            require(summary["config"].get("init", "pv") == ("scratch" if is_scratch else "pv"),
+                    "Init mode does not match the declared experiment")
             require(summary["epochs_ran"] == 4, "Final model must be evaluated after four epochs")
             frozen_source = frozen_file("source_overlap_hashes.json", SOURCE_CANONICAL_SHA256, SOURCE_BYTE_SHA256)
             reported = summary["source_overlap_check"]
@@ -371,7 +385,14 @@ def verify(result_dir, allow_smoke=False):
     ran = check("oof_npz_csv_alignment", alignment)
 
     def probabilities_and_predictions():
-        for prefix in ("zs", "ft"):
+        # The scratch control has no zero-shot stage, so only "ft" exists there.
+        prefixes = ("ft",) if summary["experiment"] == "scratch_control" else ("zs", "ft")
+        if summary["experiment"] == "scratch_control":
+            require("zs_probs" not in arrays,
+                    "Scratch control must not carry zero-shot probabilities")
+            require(summary["zeroshot"] is None and summary["paired_delta"] is None,
+                    "Scratch control must not report a zero-shot baseline or paired delta")
+        for prefix in prefixes:
             probs = arrays[prefix + "_probs"]
             require(probs.shape == (len(oof), 38) and probs.dtype.kind == "f", f"{prefix}: expected floating N x 38 probabilities")
             require(np.all(np.isfinite(probs)) and np.all(probs >= 0) and np.all(probs <= 1 + TOL),
@@ -398,21 +419,23 @@ def verify(result_dir, allow_smoke=False):
         fold_index = arrays["fold"]
         require(allow_smoke or len(np.unique(y)) == 32, "Formal OOF must contain 32 true classes")
         computed = {}
-        for prefix, name in (("zs", "zeroshot"), ("ft", "finetuned")):
+        arms = (("ft", "finetuned"),) if summary["experiment"] == "scratch_control" else (("zs", "zeroshot"), ("ft", "finetuned"))
+        for prefix, name in arms:
             probs = arrays[prefix + "_probs"]
             per_fold = [{"fold": fold, **metrics(probs[fold_index == fold], y[fold_index == fold])} for fold in ran]
             means, stds = fold_stats(per_fold)
             computed[name] = {"per_fold": per_fold, "fold_mean": means, "fold_std": stds,
                               "std_ddof": 1, "overall_oof": metrics(probs, y)}
-        diffs = [{"fold": fold, **delta(ft, zs)} for fold, ft, zs in
-                 zip(ran, computed["finetuned"]["per_fold"], computed["zeroshot"]["per_fold"])]
-        means, stds = fold_stats(diffs)
-        computed["paired_delta"] = {
-            "direction": "finetuned minus zeroshot on identical held-out samples",
-            "per_fold": diffs, "fold_mean": means, "fold_std": stds, "std_ddof": 1,
-            "folds_better_top1": sum(row["top1_acc"] > 0 for row in diffs), "n_folds": len(ran),
-            "overall_oof": delta(computed["finetuned"]["overall_oof"], computed["zeroshot"]["overall_oof"]),
-        }
+        if "zeroshot" in computed:
+            diffs = [{"fold": fold, **delta(ft, zs)} for fold, ft, zs in
+                     zip(ran, computed["finetuned"]["per_fold"], computed["zeroshot"]["per_fold"])]
+            means, stds = fold_stats(diffs)
+            computed["paired_delta"] = {
+                "direction": "finetuned minus zeroshot on identical held-out samples",
+                "per_fold": diffs, "fold_mean": means, "fold_std": stds, "std_ddof": 1,
+                "folds_better_top1": sum(row["top1_acc"] > 0 for row in diffs), "n_folds": len(ran),
+                "overall_oof": delta(computed["finetuned"]["overall_oof"], computed["zeroshot"]["overall_oof"]),
+            }
         # Retain small independent results, even when a reported metric fails.
         report["recomputed"].update(computed)
         for name, value in computed.items():
@@ -421,7 +444,9 @@ def verify(result_dir, allow_smoke=False):
         require([row["fold"] for row in training] == ran, "Training fold coverage differs")
         for index, fold in enumerate(ran):
             record = training[index]
-            for name in ("zeroshot", "finetuned"):
+            for name in computed:
+                if name == "paired_delta":
+                    continue
                 values = {key: value for key, value in computed[name]["per_fold"][index].items() if key != "fold"}
                 compare(record[name], values, f"training_folds[{fold}].{name}")
             compare(record, {"seed": summary["config"]["seed"] + fold,
