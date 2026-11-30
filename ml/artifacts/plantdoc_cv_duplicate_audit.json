@@ -1,0 +1,508 @@
+{
+  "schema_version": 1,
+  "purpose": "Read-only exact-duplicate audit of reconstructed historical PlantDoc seed42 CV; does not recompute accuracy.",
+  "dataset_root": "ml/data/raw/plantdoc",
+  "historical_metrics": "ml/runs/swin_t_224_15ep/plantdoc_ft_cv.json",
+  "n_folds": 5,
+  "seed": 42,
+  "enumeration": "Actual PlantDocDataset AST: train then test; sorted original class directories; sorted *.jpg; checkpoint class order; original validate_items then make_stratified_folds.",
+  "pixel_hash_algorithm": "sha256_rgb_v1: SHA256(b\"RGB\\0\" + struct.pack(\"<II\", width, height) + Image.open(...).convert(\"RGB\").tobytes()); no EXIF transpose.",
+  "source_file_sha256": {
+    "ml/src/eval_crossdomain.py": "aa6353da12df16835025c7218a2b938c4232843934b7efe1efa74eac005d5348",
+    "ml/src/finetune_plantdoc.py": "937f1dde1595653c2116f004b0c485b23c34b754ed9eacc7c6f5ff3b72300ba0",
+    "ml/src/finetune_plantwild.py": "afb2e9f651e35b3d1c06bce6f82efede36445c281e191d5bace9eb6df78057bd",
+    "ml/runs/swin_t_224_15ep/classes.json": "1b2b4d953b5e37b74bab9aad3153454f833f2e65bfc19d0bae6ec18792185568",
+    "ml/runs/swin_t_224_15ep/plantdoc_ft_cv.json": "c87d9c9e0f114d674be6b5c8b3cf29938a929546d178ac9f9e47c7a133c22177",
+    "ml/artifacts/plantwild_cv_protocol/_source_hash_cache.json": "8bd77e35c88a27a9bb0132734a9b17594197a076c18159230c153eaca484dfd6"
+  },
+  "summary": {
+    "n_items": 2920,
+    "n_classes": 27,
+    "official_split_counts": {
+      "train": 2668,
+      "test": 252
+    },
+    "n_bad": 0,
+    "unmapped_skipped_as_dataset_reports": {
+      "Tomato_two_spotted_spider_mites_leaf": 2
+    },
+    "healthy_n": 823,
+    "disease_n": 2097,
+    "healthy_classes": 10,
+    "disease_classes": 17,
+    "per_class": {
+      "00_Apple_Apple_scab": 93,
+      "02_Apple_Cedar_apple_rust": 106,
+      "03_Apple_healthy": 88,
+      "04_Blueberry_healthy": 117,
+      "06_Cherry_including_sour_healthy": 57,
+      "07_Corn_maize_Cercospora_leaf_spot_Gray_leaf_spot": 67,
+      "08_Corn_maize_Common_rust": 117,
+      "09_Corn_maize_Northern_Leaf_Blight": 194,
+      "11_Grape_Black_rot": 79,
+      "14_Grape_healthy": 75,
+      "17_Peach_healthy": 112,
+      "18_Pepper_bell_Bacterial_spot": 83,
+      "19_Pepper_bell_healthy": 42,
+      "20_Potato_Early_blight": 171,
+      "21_Potato_Late_blight": 208,
+      "23_Raspberry_healthy": 119,
+      "24_Soybean_healthy": 65,
+      "25_Squash_Powdery_mildew": 130,
+      "27_Strawberry_healthy": 96,
+      "28_Tomato_Bacterial_spot": 110,
+      "29_Tomato_Early_blight": 88,
+      "30_Tomato_Late_blight": 111,
+      "31_Tomato_Leaf_Mold": 91,
+      "32_Tomato_Septoria_leaf_spot": 157,
+      "35_Tomato_Tomato_Yellow_Leaf_Curl_Virus": 238,
+      "36_Tomato_Tomato_mosaic_virus": 54,
+      "37_Tomato_healthy": 52
+    },
+    "folds": [
+      {
+        "fold": 0,
+        "n_val": 589,
+        "class_coverage": 27,
+        "healthy_n": 168,
+        "disease_n": 421
+      },
+      {
+        "fold": 1,
+        "n_val": 581,
+        "class_coverage": 27,
+        "healthy_n": 165,
+        "disease_n": 416
+      },
+      {
+        "fold": 2,
+        "n_val": 581,
+        "class_coverage": 27,
+        "healthy_n": 163,
+        "disease_n": 418
+      },
+      {
+        "fold": 3,
+        "n_val": 582,
+        "class_coverage": 27,
+        "healthy_n": 162,
+        "disease_n": 420
+      },
+      {
+        "fold": 4,
+        "n_val": 587,
+        "class_coverage": 27,
+        "healthy_n": 165,
+        "disease_n": 422
+      }
+    ],
+    "historical_n_and_fold_counts_match": true,
+    "ordered_items_hashes_folds_sha256": "cf0fb12b059c5797337b3b88fb616648fd26d219101188ac5cc1db1c0b0fbb29"
+  },
+  "file_duplicates": {
+    "unique_groups_including_singletons": 2914,
+    "duplicate_groups": 6,
+    "affected_files": 12,
+    "extra_copies": 6,
+    "cross_label_groups": 5,
+    "cross_label_files": 10,
+    "same_label_groups": 1,
+    "cross_fold_groups": 5,
+    "cross_fold_affected_files": 10,
+    "official_train_test_crossing_groups": 6,
+    "validation_with_training_duplicate_per_fold": [
+      {
+        "fold": 0,
+        "n_validation_with_training_duplicate": 1,
+        "n_validation_in_cross_label_duplicate_group": 1,
+        "healthy": 0,
+        "disease": 1
+      },
+      {
+        "fold": 1,
+        "n_validation_with_training_duplicate": 4,
+        "n_validation_in_cross_label_duplicate_group": 3,
+        "healthy": 1,
+        "disease": 3
+      },
+      {
+        "fold": 2,
+        "n_validation_with_training_duplicate": 2,
+        "n_validation_in_cross_label_duplicate_group": 2,
+        "healthy": 0,
+        "disease": 2
+      },
+      {
+        "fold": 3,
+        "n_validation_with_training_duplicate": 2,
+        "n_validation_in_cross_label_duplicate_group": 1,
+        "healthy": 1,
+        "disease": 1
+      },
+      {
+        "fold": 4,
+        "n_validation_with_training_duplicate": 1,
+        "n_validation_in_cross_label_duplicate_group": 1,
+        "healthy": 0,
+        "disease": 1
+      }
+    ]
+  },
+  "pixel_duplicates": {
+    "unique_groups_including_singletons": 2912,
+    "duplicate_groups": 8,
+    "affected_files": 16,
+    "extra_copies": 8,
+    "cross_label_groups": 5,
+    "cross_label_files": 10,
+    "same_label_groups": 3,
+    "cross_fold_groups": 7,
+    "cross_fold_affected_files": 14,
+    "official_train_test_crossing_groups": 6,
+    "validation_with_training_duplicate_per_fold": [
+      {
+        "fold": 0,
+        "n_validation_with_training_duplicate": 2,
+        "n_validation_in_cross_label_duplicate_group": 1,
+        "healthy": 0,
+        "disease": 2
+      },
+      {
+        "fold": 1,
+        "n_validation_with_training_duplicate": 5,
+        "n_validation_in_cross_label_duplicate_group": 3,
+        "healthy": 1,
+        "disease": 4
+      },
+      {
+        "fold": 2,
+        "n_validation_with_training_duplicate": 2,
+        "n_validation_in_cross_label_duplicate_group": 2,
+        "healthy": 0,
+        "disease": 2
+      },
+      {
+        "fold": 3,
+        "n_validation_with_training_duplicate": 3,
+        "n_validation_in_cross_label_duplicate_group": 1,
+        "healthy": 1,
+        "disease": 2
+      },
+      {
+        "fold": 4,
+        "n_validation_with_training_duplicate": 2,
+        "n_validation_in_cross_label_duplicate_group": 1,
+        "healthy": 0,
+        "disease": 2
+      }
+    ]
+  },
+  "file_or_pixel_union_duplicates": {
+    "unique_groups_including_singletons": 2912,
+    "duplicate_groups": 8,
+    "affected_files": 16,
+    "extra_copies": 8,
+    "cross_label_groups": 5,
+    "cross_label_files": 10,
+    "same_label_groups": 3,
+    "cross_fold_groups": 7,
+    "cross_fold_affected_files": 14,
+    "official_train_test_crossing_groups": 6,
+    "validation_with_training_duplicate_per_fold": [
+      {
+        "fold": 0,
+        "n_validation_with_training_duplicate": 2,
+        "n_validation_in_cross_label_duplicate_group": 1,
+        "healthy": 0,
+        "disease": 2
+      },
+      {
+        "fold": 1,
+        "n_validation_with_training_duplicate": 5,
+        "n_validation_in_cross_label_duplicate_group": 3,
+        "healthy": 1,
+        "disease": 4
+      },
+      {
+        "fold": 2,
+        "n_validation_with_training_duplicate": 2,
+        "n_validation_in_cross_label_duplicate_group": 2,
+        "healthy": 0,
+        "disease": 2
+      },
+      {
+        "fold": 3,
+        "n_validation_with_training_duplicate": 3,
+        "n_validation_in_cross_label_duplicate_group": 1,
+        "healthy": 1,
+        "disease": 2
+      },
+      {
+        "fold": 4,
+        "n_validation_with_training_duplicate": 2,
+        "n_validation_in_cross_label_duplicate_group": 1,
+        "healthy": 0,
+        "disease": 2
+      }
+    ],
+    "groups": [
+      {
+        "file_sha256": [
+          "07b9b0a3395d6643e0033f5327c188305479c20a67b9e0081efec85139d63306"
+        ],
+        "pixel_sha256": [
+          "1befde0749e4562b9adf872f0f7de5437dc359a329be3dca628f62d0d9cf6616"
+        ],
+        "cross_label": false,
+        "cross_fold": true,
+        "items": [
+          {
+            "index": 399,
+            "path": "train/Blueberry_leaf/train_Blueberry leaf_33.jpg",
+            "label_index": 4,
+            "label": "04_Blueberry_healthy",
+            "plantdoc_class": "Blueberry_leaf",
+            "fold": 1
+          },
+          {
+            "index": 2718,
+            "path": "test/Blueberry_leaf/test_Blueberry leaf_3.jpg",
+            "label_index": 4,
+            "label": "04_Blueberry_healthy",
+            "plantdoc_class": "Blueberry_leaf",
+            "fold": 3
+          }
+        ]
+      },
+      {
+        "file_sha256": [
+          "6e777d1b6829140e66573f918c0f1681ca4cd2979859c37435c84977153ec223"
+        ],
+        "pixel_sha256": [
+          "2dd07c26913b5afd7e7da06e27e9797d39932b5e7ff15e2caa893652419bb93b"
+        ],
+        "cross_label": true,
+        "cross_fold": true,
+        "items": [
+          {
+            "index": 526,
+            "path": "train/Corn_Gray_leaf_spot/train_Corn Gray leaf spot_16.jpg",
+            "label_index": 7,
+            "label": "07_Corn_maize_Cercospora_leaf_spot_Gray_leaf_spot",
+            "plantdoc_class": "Corn_Gray_leaf_spot",
+            "fold": 4
+          },
+          {
+            "index": 2745,
+            "path": "test/Corn_leaf_blight/test_Corn leaf blight_4.jpg",
+            "label_index": 9,
+            "label": "09_Corn_maize_Northern_Leaf_Blight",
+            "plantdoc_class": "Corn_leaf_blight",
+            "fold": 1
+          }
+        ]
+      },
+      {
+        "file_sha256": [
+          "9120578a76fd8539da220def6e0609ebb2435decc7a9c34b949e46e86e794c8d"
+        ],
+        "pixel_sha256": [
+          "dade35e72ea2ec2a0d0959915113f54d7a595f773c5ba389107847c14728f25c"
+        ],
+        "cross_label": true,
+        "cross_fold": true,
+        "items": [
+          {
+            "index": 529,
+            "path": "train/Corn_Gray_leaf_spot/train_Corn Gray leaf spot_19.jpg",
+            "label_index": 7,
+            "label": "07_Corn_maize_Cercospora_leaf_spot_Gray_leaf_spot",
+            "plantdoc_class": "Corn_Gray_leaf_spot",
+            "fold": 2
+          },
+          {
+            "index": 2746,
+            "path": "test/Corn_leaf_blight/test_Corn leaf blight_5.jpg",
+            "label_index": 9,
+            "label": "09_Corn_maize_Northern_Leaf_Blight",
+            "plantdoc_class": "Corn_leaf_blight",
+            "fold": 1
+          }
+        ]
+      },
+      {
+        "file_sha256": [
+          "ee3838e2249e671b7b4510b0d3831f30882e2bcbf20c9c8c42ee8f4e1b95fcce"
+        ],
+        "pixel_sha256": [
+          "61f5ffe1310af5eec4659021fcef22e8c31cf25c70f64c3bee2bf1d3262c76d4"
+        ],
+        "cross_label": true,
+        "cross_fold": true,
+        "items": [
+          {
+            "index": 606,
+            "path": "train/Corn_leaf_blight/train_Corn leaf blight_119.jpg",
+            "label_index": 9,
+            "label": "09_Corn_maize_Northern_Leaf_Blight",
+            "plantdoc_class": "Corn_leaf_blight",
+            "fold": 3
+          },
+          {
+            "index": 2738,
+            "path": "test/Corn_Gray_leaf_spot/test_Corn Gray leaf spot_4.jpg",
+            "label_index": 7,
+            "label": "07_Corn_maize_Cercospora_leaf_spot_Gray_leaf_spot",
+            "plantdoc_class": "Corn_Gray_leaf_spot",
+            "fold": 1
+          }
+        ]
+      },
+      {
+        "file_sha256": [
+          "c53ad8d40c38debfbc0b79a87d0f3649c20b933a65f5b78a6931f59d06aad498"
+        ],
+        "pixel_sha256": [
+          "6993911b3b43536b0b30085315303295f62a8013a026acec8496cb34f2831179"
+        ],
+        "cross_label": true,
+        "cross_fold": true,
+        "items": [
+          {
+            "index": 1196,
+            "path": "train/Potato_leaf_early_blight/train_Potato leaf early blight_68.jpg",
+            "label_index": 20,
+            "label": "20_Potato_Early_blight",
+            "plantdoc_class": "Potato_leaf_early_blight",
+            "fold": 2
+          },
+          {
+            "index": 2808,
+            "path": "test/Potato_leaf_late_blight/test_Potato leaf late blight_5.jpg",
+            "label_index": 21,
+            "label": "21_Potato_Late_blight",
+            "plantdoc_class": "Potato_leaf_late_blight",
+            "fold": 0
+          }
+        ]
+      },
+      {
+        "file_sha256": [
+          "04ff0d731573d592c97f73cd2219800dcc9b4e7337c8ed90de2ec2374013a9fa",
+          "5118060f0790a20d309f5e181248777912a72453c63d18c2d5db05da9a723995"
+        ],
+        "pixel_sha256": [
+          "fcc9e6401d15634acb24be2788fcd3dba848ac01448f4ce57c63945fe1483919"
+        ],
+        "cross_label": false,
+        "cross_fold": true,
+        "items": [
+          {
+            "index": 2073,
+            "path": "train/Tomato_leaf_late_blight/train_Tomato leaf late blight_101.jpg",
+            "label_index": 30,
+            "label": "30_Tomato_Late_blight",
+            "plantdoc_class": "Tomato_leaf_late_blight",
+            "fold": 1
+          },
+          {
+            "index": 2119,
+            "path": "train/Tomato_leaf_late_blight/train_Tomato leaf late blight_52.jpg",
+            "label_index": 30,
+            "label": "30_Tomato_Late_blight",
+            "plantdoc_class": "Tomato_leaf_late_blight",
+            "fold": 4
+          }
+        ]
+      },
+      {
+        "file_sha256": [
+          "e23a29c94b58aac28e92f57f95eb6f53e99c874323cb2b90ebd327085721574e"
+        ],
+        "pixel_sha256": [
+          "3a496ca1996dab93be393ef49319f0721b0ebb745689766a8b7d68677e2997d3"
+        ],
+        "cross_label": true,
+        "cross_fold": false,
+        "items": [
+          {
+            "index": 2582,
+            "path": "train/Tomato_Septoria_leaf_spot/train_Tomato Septoria leaf spot_20.jpg",
+            "label_index": 32,
+            "label": "32_Tomato_Septoria_leaf_spot",
+            "plantdoc_class": "Tomato_Septoria_leaf_spot",
+            "fold": 1
+          },
+          {
+            "index": 2858,
+            "path": "test/Tomato_leaf_bacterial_spot/test_Tomato leaf bacterial spot_1.jpg",
+            "label_index": 28,
+            "label": "28_Tomato_Bacterial_spot",
+            "plantdoc_class": "Tomato_leaf_bacterial_spot",
+            "fold": 1
+          }
+        ]
+      },
+      {
+        "file_sha256": [
+          "30489d7ecc6cea95f58ffc7e286aba175a38b1c11ca4cc521bb17e667f9356b3",
+          "4f57d8bbe3c8749886cf792b5cfd0852d2fecd51ecfa85f21ee97ae5b339cfdd"
+        ],
+        "pixel_sha256": [
+          "f39de2532c26674fe84e69fcaa9a87edab3f24ec67399e831b5828010a59fd04"
+        ],
+        "cross_label": false,
+        "cross_fold": true,
+        "items": [
+          {
+            "index": 2628,
+            "path": "train/Tomato_Septoria_leaf_spot/train_Tomato Septoria leaf spot_63.jpg",
+            "label_index": 32,
+            "label": "32_Tomato_Septoria_leaf_spot",
+            "plantdoc_class": "Tomato_Septoria_leaf_spot",
+            "fold": 3
+          },
+          {
+            "index": 2646,
+            "path": "train/Tomato_Septoria_leaf_spot/train_Tomato Septoria leaf spot_8.jpg",
+            "label_index": 32,
+            "label": "32_Tomato_Septoria_leaf_spot",
+            "plantdoc_class": "Tomato_Septoria_leaf_spot",
+            "fold": 0
+          }
+        ]
+      }
+    ]
+  },
+  "pv_source_overlap": {
+    "cache_n": 54381,
+    "cache_split_counts": {
+      "test": 10878,
+      "train": 39170,
+      "val": 4333
+    },
+    "plantdoc_overlap_n": 0,
+    "plantdoc_same_file_n": 0,
+    "plantdoc_same_pixel_n": 0,
+    "plantdoc_overlap_per_fold": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "pv_matched_file_n": 0,
+    "pv_matched_split_counts": {},
+    "label_conflict_plantdoc_n": 0,
+    "details": []
+  },
+  "limitations": [
+    "Reconstructed from current local files and current legacy source, matching historical n=2920, source counts and all five fold sizes; no archived per-item historical hashes/folds exist to prove unchanged historical bytes.",
+    "PV cache supplied by prior audit is reused read-only; PV images are not rehashed in this audit.",
+    "Exact bytes/RGB only; resize/recompression/crop/near-duplicates and same-scene groups are not detected.",
+    "Validation exposure means at least one exact duplicate lies in that fold training set, not that the model predicted it correctly.",
+    "Duplicate/overlap counts cannot be subtracted from historical 77.06% accuracy; historical per-image predictions are absent.",
+    "Historical PlantDoc train+test were merged before CV; this is not official-test evaluation.",
+    "No files modified except this new audit JSON; no training or network calls."
+  ]
+}
