@@ -24,7 +24,7 @@
 
 | 项 | 值 |
 |---|---|
-| 源权重 | `runs/swin_t_224_15ep/best.pt`（epoch 11，val 0.9954），SHA256 固定校验 |
+| 源权重 | `runs/swin_t_224_15ep/best.pt`（epoch 8，val 0.996092），SHA256 固定校验 |
 | 目标域 | PlantWild v1 映射子集 |
 | 划分 | 5 折交叉验证，每折留出验证，全部样本各被预测一次（OOF） |
 | 每折轮数 | 固定 4 轮，**不用验证集选 epoch** |
