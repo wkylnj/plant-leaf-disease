@@ -36,6 +36,8 @@ NPZ stores classes, paths, hashes, folds, true_index, zs_probs, ft_probs.
 """
 from __future__ import annotations
 
+from dataclasses import asdict
+
 import argparse
 import csv
 import hashlib
@@ -487,6 +489,22 @@ def run_fold(fold, model_name, state_dict, classes, items, rows, fold_of,
               "zeroshot": zs_metrics, "finetuned": ft_metrics}
     write_json(out_dir / f"fold_{fold}_summary.json", result)
     save_oof(out_dir, f"fold_{fold}", val_rows, zs, ft, classes)
+    # Optional delivery artifacts do not affect training or epoch selection.
+    # The independent target runner supplies a hashed, exact train/holdout manifest.
+    if getattr(args, "save_checkpoints", False):
+        membership = getattr(args, "checkpoint_membership", {}).get(fold)
+        if membership is None:
+            raise ValueError("Checkpoint export requires explicit train/holdout membership")
+        checkpoint = {"model": {k: v.detach().cpu() for k, v in model.state_dict().items()},
+                      "classes": list(classes), "epoch": args.epochs,
+                      "args": {"model": model_name, "img_size": args.img_size},
+                      "training": membership, "selection": result["selection"],
+                      "meta": asdict(_meta)}
+        target = out_dir / f"fold_{fold}_final.pt"
+        torch.save(checkpoint, target)
+        result["checkpoint"] = {"file": target.name, "sha256": file_sha256(target),
+                                "membership_sha256": membership["manifest_sha256"]}
+        write_json(out_dir / f"fold_{fold}_summary.json", result)
     zs_text = f"{zs_metrics['top1_acc']:.6f}" if zs_metrics else "n/a"
     log(f"Fold {fold} final: zs_top1={zs_text}, ft_top1={ft_metrics['top1_acc']:.6f}")
     del model, optimizer, scheduler, scaler, train_loader, val_loader

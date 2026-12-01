@@ -59,6 +59,7 @@ PlantDoc 的标签做微调，问"少量目标域标注 + 预训练权重，能�
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import random
@@ -258,6 +259,8 @@ def finetune_one_fold(
     device: torch.device,
     fold: int,
     fold_log: list[str],
+    save_path: Path | None = None,
+    save_meta: dict | None = None,
 ) -> dict:
     """在 4 折上微调、在第 5 折上评估，返回该折指标。"""
     seed = cfg["seed"] + fold
@@ -371,6 +374,44 @@ def finetune_one_fold(
         "history": history,
     }
 
+    # 交付用权重：只有显式给了 save_path 才落盘。默认（五折评估）不保存，
+    # 保持历史行为与磁盘占用不变。
+    if save_path is not None:
+        payload = {
+            "model": {k: v.detach().cpu() for k, v in model.state_dict().items()},
+            "classes": list(cfg["head_classes_folders"]),
+            "epoch": cfg["epochs"],
+            "val_acc": float(final["top1_acc"]),
+            "args": {
+                "model": model_name,
+                "img_size": cfg["img_size"],
+                "domain": "plantdoc-supervised-ft",
+            },
+            "training": {
+                "protocol": "plantdoc_supervised_domain_adaptation_v1",
+                "fold": fold,
+                "n_train": len(train_ds),
+                "n_val": len(val_ds),
+                "config": {k: v for k, v in cfg.items() if k != "head_classes_folders"},
+                "source_checkpoint_sha256": (save_meta or {}).get("source_checkpoint_sha256"),
+                "fold_metrics": {
+                    "top1_acc": result["top1_acc"],
+                    "top3_acc": result["top3_acc"],
+                    "crop_acc": result["crop_acc"],
+                },
+                "note": (
+                    "有监督域适应权重：用 PlantDoc 标签微调。仅在其留出折上评估过，"
+                    "不能当作 PlantWild 或其他目标域的零样本泛化结果。"
+                ),
+            },
+        }
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(payload, save_path)
+        result["checkpoint"] = {
+            "file": str(save_path),
+            "sha256": hashlib.sha256(save_path.read_bytes()).hexdigest(),
+        }
+
     del model, opt, sched, scaler
     if device.type == "cuda":
         torch.cuda.empty_cache()
@@ -400,6 +441,10 @@ def main() -> int:
                    help="用 RandAugment+RandomErasing（默认只做裁剪与翻转，目标域样本少时更稳）")
     p.add_argument("--freeze-bn", action="store_true", help="冻结 BN 统计量")
     p.add_argument("--out", default="", help="结果 json 路径，默认写到 run-dir")
+    p.add_argument("--save-checkpoints", action="store_true",
+                   help="把每折微调后的权重落盘（交付用；默认不保存，只出指标）")
+    p.add_argument("--save-dir", default="",
+                   help="权重输出目录，默认 <run-dir>/plantdoc_ft_weights")
     args = p.parse_args()
 
     if args.ckpt:
@@ -473,6 +518,7 @@ def main() -> int:
         "limit_per_class": args.limit_per_class,
         "limit_batches": args.limit_batches,
         "head_classes": num_classes,
+        "head_classes_folders": list(pv_folders),
     }
     print(f"配置       : epochs={args.epochs} bs={args.batch_size} "
           f"backbone_lr={args.backbone_lr} head_lr={args.head_lr} "
@@ -539,6 +585,21 @@ def main() -> int:
     ft_folds: list[dict] = []
     all_fold_log: list[str] = []
 
+    # 权重落盘位置：默认 <run-dir>/plantdoc_ft_weights；--ckpt 模式下必须显式给 --save-dir
+    save_root: Path | None = None
+    if args.save_checkpoints:
+        if args.save_dir:
+            save_root = Path(args.save_dir)
+        elif args.run_dir:
+            save_root = (ROOT / args.run_dir if not Path(args.run_dir).is_absolute() else Path(args.run_dir))
+            save_root = save_root / "plantdoc_ft_weights"
+        else:
+            print("[错误] --save-checkpoints 配 --ckpt 时必须给 --save-dir")
+            return 1
+        save_root.mkdir(parents=True, exist_ok=True)
+    source_sha = hashlib.sha256(ckpt_path.read_bytes()).hexdigest()
+    save_meta = {"source_checkpoint_sha256": source_sha}
+
     for f in range(n_folds_run):
         tr_idx = [i for i, k in enumerate(fold_of) if k != f]
         va_idx = [i for i, k in enumerate(fold_of) if k == f]
@@ -556,6 +617,8 @@ def main() -> int:
             model_name, ck["model"], num_classes, train_ds, val_ds, val_loader,
             pv_crop, {**cfg, "epochs": args.epochs, "num_workers": args.num_workers},
             device, f, fold_log,
+            save_path=(save_root / f"fold_{f}_final.pt") if save_root else None,
+            save_meta=save_meta,
         )
         print("\n".join(fold_log))
         print(f"    折 {f} 结果  top-1={res['top1_acc']:.4f}  作物级={res['crop_acc']:.4f}  "

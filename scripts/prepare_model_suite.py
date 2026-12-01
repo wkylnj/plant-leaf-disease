@@ -5,6 +5,7 @@ Examples:
     python -B scripts/prepare_model_suite.py matrix-b
     python -B scripts/prepare_model_suite.py sensitivity-a
     python -B scripts/prepare_model_suite.py seeds-a --matrix-root OUTPUT_A --matrix-root OUTPUT_B
+    python -B scripts/prepare_model_suite.py verify --matrix-root DOWNLOADED_OUTPUT
 
 Rendering performs no training or dataset downloads. The emitted run.py embeds all
 configuration because Kaggle script submissions do not mount arbitrary local files.
@@ -15,6 +16,7 @@ import argparse
 import ast
 import hashlib
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,34 +24,105 @@ PLAN = ROOT / "ml/experiments/model_completion_v1.json"
 TEMPLATE = ROOT / "kaggle/model_suite/run_template.py"
 
 
-def top_two(plan, roots):
-    rows = {}
+def load_verifier():
+    """Share the actual Kaggle verifier without executing its training entrypoint."""
+    source = TEMPLATE.read_text(encoding="utf-8")
+    if source.count("__BATCH_JSON__") != 1:
+        raise ValueError("Expected exactly one batch placeholder")
+    namespace = {"__name__": "model_suite_independent_verifier", "__file__": str(TEMPLATE)}
+    exec(compile(source.replace("__BATCH_JSON__", "{}"), str(TEMPLATE), "exec"), namespace)
+    return namespace
+
+
+def verify_outputs(plan, roots, *, matrix_only=True):
+    """Read-only revalidation; selection reads matrix jobs only, never test rankings."""
+    if not roots:
+        raise ValueError("At least one --matrix-root is required")
+    if json.loads(PLAN.read_text(encoding="utf-8")) != plan:
+        raise ValueError("Selection plan differs from the fixed on-disk experiment plan")
+    verifier = load_verifier()
+    if hashlib.sha256(PLAN.read_bytes()).hexdigest() != verifier["PINNED_PLAN_SHA256"]:
+        raise ValueError("Experiment plan bytes differ from the reviewed version")
+    rows, contexts, visited = {}, {}, set()
     for root in roots:
-        for path in Path(root).rglob("summary.json"):
-            if not path.parent.name.startswith("pv6_"):
+        if not Path(root).is_dir():
+            raise ValueError(f"Missing matrix output directory: {root}")
+        for path in sorted(Path(root).rglob("summary.json")):
+            prefixes = ("pv6_",) if matrix_only else ("pv6_", "hp_", "scratch_", "seed_")
+            if not path.parent.name.startswith(prefixes) or path.resolve() in visited:
                 continue
-            summary = json.loads(path.read_text(encoding="utf-8"))
-            model = summary["model"]
-            if model in rows:
-                raise ValueError(f"Multiple matrix runs for {model}")
-            verification = json.loads((path.parent / "verification.json").read_text(encoding="utf-8"))
-            config = json.loads((path.parent / "config.json").read_text(encoding="utf-8"))
-            if verification["status"] != "passed" or config["seed"] != 42:
-                raise ValueError(f"Unaccepted matrix run {path.parent}")
-            for key in ("epochs", "batch_size", "lr", "img_size", "weight_decay", "label_smoothing", "warmup_epochs"):
-                if config[key] != plan["common"][key]:
-                    raise ValueError(f"Matrix protocol differs: {model}/{key}")
-            if config["no_pretrained"] or config["weak_aug"] or config["balanced_sampling"]:
-                raise ValueError(f"Matrix initialisation/augmentation differs: {model}")
-            rows[model] = {"model": model, "best_val_acc": summary["best_val_acc"],
-                           "params_m": summary["params_m"],
-                           "dataset_manifest_sha256": verification["dataset_manifest_sha256"],
-                           "checkpoint_sha256": verification["checkpoint_sha256"]}
-    expected = {m for models in plan["matrix_batches"].values() for m in models}
-    if set(rows) != expected or len({r["dataset_manifest_sha256"] for r in rows.values()}) != 1:
+            visited.add(path.resolve())
+            run_dir = path.parent
+            if run_dir.parent.name != "runs":
+                raise ValueError(f"Unexpected matrix run location: {run_dir}")
+            output = run_dir.parent.parent
+            identity = output.resolve()
+            if identity not in contexts:
+                frozen = json.loads((output / "frozen_batch.json").read_text(encoding="utf-8"))
+                batch_name = frozen["name"].replace("_", "-")
+                allowed = set(plan["matrix_batches"])
+                if not matrix_only:
+                    allowed.update(("sensitivity-a", "sensitivity-b", "seeds-a", "seeds-b"))
+                if batch_name not in allowed:
+                    raise ValueError(f"Not one of the requested frozen experiment batches: {output}")
+                expected_batch = make_batch(plan, batch_name, roots)
+                audit, test_paths, provenance = verifier["verify_batch"](output, expected_batch)
+                execution = json.loads((output / "execution.json").read_text(encoding="utf-8"))
+                contexts[identity] = (expected_batch, audit, test_paths, provenance, execution)
+            batch, audit, test_paths, provenance, execution = contexts[identity]
+            jobs = [job for job in batch["jobs"] if job["id"] == run_dir.name]
+            if len(jobs) != 1:
+                raise ValueError(f"Run not declared by fixed matrix batch: {run_dir}")
+            job = jobs[0]
+            model = job["model"]
+            row_key = model if matrix_only else job["id"]
+            if row_key in rows:
+                raise ValueError(f"Multiple experiment runs for {row_key}")
+            previous = json.loads((run_dir / "verification.json").read_text(encoding="utf-8"))
+            records = [record for record in execution["runs"] if record["id"] == job["id"]]
+            if (previous.get("status") != "passed" or len(records) != 1 or records[0]["status"] != "passed"
+                    or records[0]["verification"] != previous):
+                raise ValueError(f"Run has no matching completed execution record: {run_dir}")
+            # Do not trust the status string: reopen checkpoint/NPZ/config/history
+            # and recompute every check using the current verifier, without writes.
+            fresh = verifier["verify_run"](run_dir, job, audit, test_paths, write=False, provenance=provenance)
+            for key in ("job", "dataset_manifest_sha256", "checkpoint_sha256", "n_test", "epochs_verified"):
+                if previous[key] != fresh[key]:
+                    raise ValueError(f"Previous verification identity differs: {model}/{key}")
+            for key in ("test_acc", "test_macro_f1", "test_top3_acc"):
+                if not math.isfinite(previous[key]) or abs(previous[key] - fresh[key]) > 1e-12:
+                    raise ValueError(f"Previous recomputation differs: {model}/{key}")
+            for key in ("artifact_sha256", "provenance"):
+                if key in previous and previous[key] != fresh[key]:
+                    raise ValueError(f"Recorded artifact/provenance fingerprint differs: {model}/{key}")
+            rows[row_key] = {"model": model, "best_val_acc": fresh["best_val_acc"],
+                             "params_m": fresh["params_m"], "best_epoch": fresh["best_epoch"],
+                             "dataset_manifest_sha256": fresh["dataset_manifest_sha256"],
+                             "checkpoint_sha256": fresh["checkpoint_sha256"],
+                             "artifact_sha256": fresh["artifact_sha256"], "provenance": provenance}
+            if not matrix_only:
+                rows[row_key].update({"job": job, "test_acc": fresh["test_acc"],
+                                      "test_macro_f1": fresh["test_macro_f1"],
+                                      "test_top3_acc": fresh["test_top3_acc"]})
+    if not rows:
+        raise ValueError("No fixed matrix runs found under the supplied output roots")
+    if len({row["dataset_manifest_sha256"] for row in rows.values()}) != 1:
+        raise ValueError("Matrix runs use different dataset manifests")
+    parquet_sets = {json.dumps(row["provenance"]["downloaded_parquet_sha256"], sort_keys=True) for row in rows.values()}
+    if len(parquet_sets) != 1:
+        raise ValueError("Matrix runs use different downloaded parquet bytes")
+    return rows
+
+
+def top_two(plan, roots):
+    rows = verify_outputs(plan, roots)
+    expected = {model for models in plan["matrix_batches"].values() for model in models}
+    if set(rows) != expected:
         raise ValueError("Selection requires all six accepted matrix runs on the identical manifest")
-    ranking = sorted(rows.values(), key=lambda r: (-r["best_val_acc"], r["params_m"], r["model"]))
-    return [r["model"] for r in ranking[:2]], ranking
+    # Only independently authenticated validation accuracy enters model selection;
+    # test metrics are checked above, but are never included in this ranking.
+    ranking = sorted(rows.values(), key=lambda row: (-row["best_val_acc"], row["params_m"], row["model"]))
+    return [row["model"] for row in ranking[:2]], ranking
 
 
 def make_batch(plan, name, roots=()):
@@ -116,11 +189,17 @@ def render(batch, output):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("batch", choices=("matrix-a", "matrix-b", "sensitivity-a", "sensitivity-b", "seeds-a", "seeds-b"))
+    parser.add_argument("batch", choices=("matrix-a", "matrix-b", "sensitivity-a", "sensitivity-b", "seeds-a", "seeds-b", "verify"))
     parser.add_argument("--matrix-root", type=Path, action="append", default=[])
     parser.add_argument("--out-dir", type=Path)
     args = parser.parse_args(argv)
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
+    if args.batch == "verify":
+        if args.out_dir is not None:
+            raise ValueError("verify is read-only and does not accept --out-dir")
+        rows = verify_outputs(plan, args.matrix_root, matrix_only=False)
+        print(json.dumps({"status": "passed", "runs_verified": sorted(rows), "runs": rows}, indent=2))
+        return 0
     batch = make_batch(plan, args.batch, args.matrix_root)
     output = args.out_dir or ROOT / "kaggle" / ("model_suite_" + args.batch.replace("-", "_"))
     render(batch, output)

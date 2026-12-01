@@ -40,8 +40,25 @@ SOURCE_BYTE_SHA256 = {
     "db7b36146c91bd6b7470fbcd7ae4d6283ff8c0fbd6b4d2d29968afb55d01bd3c",
     "c1c1d95279b5ff351bcbb40e102928eea1e3619c859cf4f818bc76643aac11e4",
 }
+# Pin provenance by architecture and arm; a well-formed but unreviewed digest
+# must never authenticate a run, including random-initialisation controls.
 CHECKPOINT_SHA256 = "4931e6761a8d24caa8dc817c59d030fd2f04d13041c8c2d165268ddd09609a59"
 TRAINING_SCRIPT_SHA256 = "afb2e9f651e35b3d1c06bce6f82efede36445c281e191d5bace9eb6df78057bd"
+LEGACY_SCRATCH_SCRIPT_SHA256 = "298223218494f501eb42569b7c4fc67816de3491d3344b358baa1ff850df2857"
+# Reviewed commit 5230f0d2a37d244367566395c57574fba0251565, actual Git-LF bytes.
+RESNET_PROTOCOL_SCRIPT_SHA256 = "f160a1c657cb950241c3b47248da42988ef81082700cf290bc37a89966159ccd"
+MODEL_PROVENANCE = {
+    "swin_t": {
+        "checkpoint_sha256": CHECKPOINT_SHA256,
+        "pv_scripts": {TRAINING_SCRIPT_SHA256, RESNET_PROTOCOL_SCRIPT_SHA256},
+        "scratch_scripts": {LEGACY_SCRATCH_SCRIPT_SHA256, RESNET_PROTOCOL_SCRIPT_SHA256},
+    },
+    "resnet18": {
+        "checkpoint_sha256": "828087b7184c1034b960b683946e255776583a6182f003f62ee22041335e51b9",
+        "pv_scripts": {RESNET_PROTOCOL_SCRIPT_SHA256},
+        "scratch_scripts": {RESNET_PROTOCOL_SCRIPT_SHA256},
+    },
+}
 FORMAL_FOLD_SIZES = [1435, 1437, 1434, 1438, 1438]
 CLASSES = [
     "00_Apple_Apple_scab", "01_Apple_Black_rot", "02_Apple_Cedar_apple_rust",
@@ -223,18 +240,29 @@ def verify(result_dir, allow_smoke=False):
             require(summary["hashes"][key] == sha256_file(root / name), f"{name}: SHA256 mismatch")
         require(summary["hashes"]["pixel_hash_algorithm"] == audit["pixel_hash_algorithm"] == "sha256_rgb_v1",
                 "Unexpected pixel hash algorithm")
-        if summary["experiment"] == "scratch_control":
-            # The scratch arm reuses the same reviewed script revision; its hash is
-            # recorded but pinned by the comparison script, not by this PV-only digest.
-            require(isinstance(summary["hashes"].get("script_sha256"), str)
-                    and len(summary["hashes"]["script_sha256"]) == 64,
-                    "Scratch run must record a script SHA256")
-            require(summary["source_checkpoint"]["sha256"] is None
-                    and summary["source_checkpoint"]["dataset"] == "none",
-                    "Scratch control must not reference a PV checkpoint")
+        model = summary["model"]
+        require(model in MODEL_PROVENANCE, f"Unreviewed model: {model}")
+        is_scratch = summary["experiment"] == "scratch_control"
+        require(summary["experiment"] in ("scratch_control", "supervised_domain_adaptation"),
+                "Unreviewed experiment")
+        provenance = MODEL_PROVENANCE[model]
+        arm = "scratch" if is_scratch else "pv"
+        script_hash = summary["hashes"]["script_sha256"]
+        require(script_hash in provenance[arm + "_scripts"],
+                f"Unreviewed training script hash for {model}/{arm}")
+        source = summary["source_checkpoint"]
+        if is_scratch:
+            compare(source, {"dataset": "none", "init": "torchvision default", "name": None,
+                             "run_name": None, "sha256": None, "epoch": None, "pv_val_acc": None},
+                    "source_checkpoint")
         else:
-            require(summary["hashes"]["script_sha256"] == TRAINING_SCRIPT_SHA256, "Training script hash differs from reviewed version")
-            require(summary["source_checkpoint"]["sha256"] == CHECKPOINT_SHA256, "Unexpected PV checkpoint hash")
+            require(source["dataset"] == "PlantVillage"
+                    and source["sha256"] == provenance["checkpoint_sha256"],
+                    f"Unexpected PV checkpoint for {model}")
+        report["recomputed"]["provenance"] = {
+            "model": model, "init": arm, "head_classes": summary["config"]["head_classes"],
+            "script_sha256": script_hash, "checkpoint_sha256": source["sha256"],
+        }
     check("artifact_hashes", artifact_hashes)
 
     def frozen_file(name, canonical_sha, byte_hashes):
@@ -283,7 +311,7 @@ def verify(result_dir, allow_smoke=False):
         is_scratch = summary["experiment"] == "scratch_control"
         expected_experiment = "scratch_control" if is_scratch else "supervised_domain_adaptation"
         require(summary["experiment"] == expected_experiment and summary["dataset"] == "PlantWild v1 mapped subset"
-                and summary["model"] == "swin_t" and summary["status"] == "completed", "Wrong experiment/model/status")
+                and summary["model"] in MODEL_PROVENANCE and summary["status"] == "completed", "Wrong experiment/model/status")
         require(summary["config"]["folds"] == 5, "Data split must have five folds")
         require(summary["n"] == summary["n_oof"] == len(oof), "Reported OOF sample count mismatch")
         require(summary["n_available"] == len(folds) == audit["n_retained"], "Retained dataset count mismatch")
@@ -293,7 +321,14 @@ def verify(result_dir, allow_smoke=False):
             require(summary["n"] == summary["n_available"] == 7182, "Formal result must contain 7182 OOF samples")
             fixed = {"folds": 5, "epochs": 4, "batch_size": 64, "img_size": 224, "backbone_lr": 1e-4,
                      "head_lr": 1e-3, "weight_decay": 1e-4, "label_smoothing": 0.1, "seed": 42,
-                     "folds_to_run": 0, "limit_per_class": 0, "limit_batches": 0}
+                     "folds_to_run": 0, "limit_per_class": 0, "limit_batches": 0,
+                     "optimizer": "AdamW", "scheduler": "CosineAnnealingLR per epoch",
+                     "cosine_eta_min": 1e-4 * 0.01,
+                     "train_transform": "build_transforms(img_size, train=True, strong=False)",
+                     "val_transform": "build_transforms(img_size, train=False)",
+                     "fold_seed": "seed + zero-based fold index",
+                     "selection": "Fixed final epoch; no early stopping or validation tuning",
+                     "deterministic_algorithms": True}
             for key, value in fixed.items():
                 require(summary["config"][key] == value, f"Nonstandard config: {key}")
             require(summary["config"].get("init", "pv") == ("scratch" if is_scratch else "pv"),
