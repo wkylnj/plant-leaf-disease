@@ -1,7 +1,16 @@
 {
   "schema_version": 1,
   "suite": "model_completion_v1",
-  "status": "planned",
+  "status": "cancelled",
+  "cancelled_on": "2026-12-01",
+  "cancellation": {
+    "reason": "Superseded by a narrower goal: one deployable model for the Android client. The delivered model is a ResNet18 PlantVillage source-domain checkpoint exported to static INT8 ONNX, so none of the nine delivery requirements below were needed to reach that goal.",
+    "runs_executed": 0,
+    "planned_runs": 32,
+    "unmet_requirements": ["M-08", "M-09", "M-10", "M-11", "PlantWild ResNet18 pv/scratch five-fold", "Grouped near-duplicate sensitivity training", "Final target-domain checkpoint", "Experiment index acceptance evidence"],
+    "kept_as_record": "The plan, the four rendered v2 batches under kaggle/model_suite_*_v2/, the verifiers and the grouped fold protocol are kept unchanged as a reproducible record. They were validated locally but never sent to a GPU worker.",
+    "not_a_result": "This file records a cancellation, not an execution. Any reading that treats these requirements as completed is wrong."
+  },
   "source_revision": "5230f0d2a37d244367566395c57574fba0251565",
   "dataset": {"repo_id": "GVJahnavi/PlantVillage_dataset", "revision": "b145ef8c3e36ef8ed9e5fcc6ae53f2347e1074dc", "parquet_files": ["data/train-00000-of-00002.parquet", "data/train-00001-of-00002.parquet", "data/test-00000-of-00001.parquet"], "split_seed": 42, "validation_ratio": 0.1, "expected_counts": {"train": 39170, "val": 4333, "test": 10878}, "classes": 38, "policy": "Fixed original test split; stratified train/validation split; new runs only, separate from historical global-random split."},
   "common": {"epochs": 15, "warmup_epochs": 2, "batch_size": 32, "lr": 0.0003, "weight_decay": 0.05, "label_smoothing": 0.1, "img_size": 224, "seed": 42, "num_workers": 2, "strong_aug": true, "balanced_sampling": false, "pretrained": true},
