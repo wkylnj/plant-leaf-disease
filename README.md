@@ -7,11 +7,27 @@
 
 一个面向种植户/农技人员的**叶片病害辅助初筛**系统：手机拍一张叶子，App 返回最可能的病害类别与置信度，并明确提示"仅供参考，不构成诊断"。
 
-技术上它要回答一个具体问题：
+**当前阶段：模型侧已封版，重心在安卓端交付。**
 
-> **在叶片病害识别这个任务上，模型的结构和容量如何影响「同域精度」「跨域鲁棒性」「部署成本」这三个互相冲突的目标？手机上到底该用哪种模型？**
+端侧模型最终确定为 ResNet18 静态 INT8：
 
-不是刷精度。PlantVillage 上 ResNet18 都能到 98%，六模型对比精度差异可能只有 1 个百分点——那个数字本身没有信息量。真正有信息量的是：把模型扔到真实田间照片（PlantDoc）上，精度会掉到多少；以及为了那 1 个百分点要多付多少算力。
+| 项目 | 值 |
+|---|---|
+| 架构 | ResNet18（11.20M 参数） |
+| 输入 | 224 × 224，BICUBIC |
+| 类别 | 38 |
+| 体积 | **10.8 MB**（FP32 42.7 MB，压缩至 0.253×） |
+| CPU 单线程延迟 | **9.98 ms/张** |
+| 真图 FP32 vs INT8 argmax 一致率 | 1.000（76 张） |
+| test 精度 | 99.41%（FP32）/ 抽样 99.00%（INT8，1500 张） |
+
+选型过程中 MobileNetV3-Large 因 **INT8 量化后 argmax 一致率仅 0.2895** 被否决——参数量最小不等于适合端侧，量化友好度是独立且优先级更高的约束。
+
+模型文件在 `server/models/model.onnx`，来源与验收报告记录在 `server/models/onnx_meta.json`。
+
+### 能力边界（必须说明）
+
+模型在 PlantVillage 源域（实验室摆拍、单叶居中、均匀光照）上精度 99%+，但在真实田间照片上**零样本只有 20~28%**。跨域问题经过七条路线验证均未能低成本解决，详见 [docs/跨域实验总览](docs/)。因此产品定位是**辅助初筛**，不是诊断工具。
 
 ## 目录结构
 
@@ -46,6 +62,16 @@
 ## 团队协作从这里开始
 
 新成员先读 **[docs/进度分工面板.md](docs/进度分工面板.md)**：找到自己那一节，认领任务，勾选完成。遇到不会做的，去 [docs/实验指导手册.md](docs/实验指导手册.md) 查对应编号的详细步骤。
+
+**当前阶段重心：安卓端。** 模型侧已封版，不再开启新训练。
+
+## 下一步计划
+
+1. **安卓端交互完善** — 拍摄引导、结果呈现、失败提示。重点是缩小「用户拍的照片」与「模型期望的输入」之间的差距（训练集是干净居中单叶，用户会拍整株、多叶、逆光）。
+2. **置信度分级提示** — 校准分析显示跨域置信度不可迁移，不能简单用固定阈值拦截。倾向「不拦截、分级提示」。
+3. **能力边界说明** — 应用内必须说明模型适用场景（清晰单叶、均匀光照），不能让用户以为 99% 是通用精度。
+4. **真机联调** — 当前在模拟器验证，需上真机。
+5. **课程报告与答辩材料**。
 
 
 ## 数据从哪来
@@ -95,9 +121,30 @@ python src/train.py --model resnet18 --data-root data/processed/plantvillage --e
 
 产物在 `ml/runs/<run_name>/`：`config.json`、`history.csv`、`best.pt`、`summary.json`、`test_predictions.npz`。
 
-本地 CPU 太慢，正式训练在 Colab 上跑。
+本地 CPU 太慢，正式训练在 Kaggle GPU 上跑（早期用 Colab，后转 Kaggle）。
 
-### 4. 冒烟测试（验证管线是否通）
+### 4. 导出与量化（部署用）
+
+```bash
+python scripts/verify_model_deployment.py \
+    --checkpoint ml/runs/resnet18_224_15ep/best.pt \
+    --data-root ml/data/processed/plantvillage \
+    --output-dir ml/artifacts/deployment_resnet18_source_cpu_v3 \
+    --quantization static_int8 --threads 1
+```
+
+产出 FP32 / INT8 两个 ONNX、真实图片评估报告、逐项验收结果。把 `model.int8.onnx` 复制为 `server/models/model.onnx` 即可上线。
+
+### 5. 启动后端
+
+```bash
+cd server
+uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+验证：`GET /health` 应返回 `{"status":"ok","model":"onnx","architecture":"resnet18","classes":38,"img_size":224}`。
+
+### 6. 冒烟测试（验证管线是否通）
 
 ```bash
 cd ml
@@ -107,12 +154,39 @@ python src/train.py --model resnet18 --data-root data/smoke \
 
 ## 实验设计
 
-| 编号 | 内容 | 状态 |
+### 已完成
+
+| 编号 | 内容 | 结果 |
 |---|---|---|
-| E1 | 六模型结构对比（ResNet18/50、MobileNetV3、ShuffleNetV2、EfficientNet-B0、Swin-T） | 待跑 |
-| E2 | 跨域泛化：PlantVillage 训练 → PlantDoc 测试 | 待跑 |
-| E3 | 效率实测：参数量 / FLOPs / CPU 延迟 | 部分完成 |
-| E7 | Grad-CAM：同域 vs 跨域时模型到底在看哪 | 待跑 |
+| E1 | 源域模型对比（ResNet18 / Swin-T / MobileNetV3-L） | ResNet18 99.41%、Swin-T 99.62%、MobileNetV3 99.48% |
+| E2 | 跨域泛化：PlantVillage → PlantDoc / PlantWild | PlantDoc 28.18%（Swin 34.93%）、PlantWild 20.06%（Swin 25.75%） |
+| E3 | 效率实测：参数量 / CPU 延迟 / INT8 体积 | ResNet18 INT8 10.8MB / 9.98ms |
+| E7 | Grad-CAM 与背景因果分解 | Grad-CAM 与干预实验结论矛盾，以因果实验为准 |
+| E-02 | 手写特征消融（颜色 / GLCM / Gabor） | 颜色单独 79.41%，跨域仅 13.01% |
+| E-03 | 线性探针：分类头是否有责任 | 无责任，同域跨域均与端到端持平 |
+| E-06 | 置信度校准 | 同域欠自信（T=0.5）、跨域过度自信（T=1.4），方向反转 |
+| — | 七条跨域提升路线 | **全部证伪**（详见下表） |
+| — | 部署验收：ONNX 真图 + INT8 | 五项检查全过，见 `ml/artifacts/deployment_resnet18_source_cpu_v3/` |
+
+### 七条失败的跨域路线
+
+| 路线 | 动权重 | 跨域 top-1 | 相对基线 |
+|---|---|---|---|
+| 域适应增强 da_aug | 是 | 23.60% | −2.22pp |
+| 测试时适配（BN/TENT/伪标签） | 否 | 均低于基线 | 负 |
+| 颜色对齐 | 否 | 31.35% | 0 |
+| 叶片裁剪推理 | 否 | 30.16% | −3.57pp |
+| 局部裁剪训练 | 是 | 22.40% | −5.79pp |
+| 多模型集成 | 否 | 29.11% | +0.93pp |
+| **FBR 背景重组训练** | 是 | 24.21% | **−9.52pp** |
+
+唯一有效的免费手段是提分辨率：Swin-T @224 34.93% → @352 37.09% → 多分辨率平均 **37.50%**。
+
+### 已取消
+
+原计划的完整实验套件（六模型矩阵、学习率×分辨率网格、三种子误差棒、预训练贡献对照、PlantWild ResNet18 两臂、近重复分组重训、目标域全量 refit）**已全部取消**。冻结定义保留在 `ml/experiments/model_completion_v1.json`，取消理由：这些实验只增加论证严谨性，不产出任何交付物，而项目目标是一个能跑的端侧应用。
+
+数据审计与分组方案（PlantWild 208 条候选边 / 7,004 组 / 5 折协议）已完成并冻结，作为方法学记录保留，未用于训练。
 
 ## 重要约定
 
