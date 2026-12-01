@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:plantwild:group-sensitivity:v1",
+  "title": "Frozen PlantWild7182 all-candidate group-aware sensitivity protocol",
+  "description": "Structural schema. The generator and test_prepare_grouped_plantwild.py additionally verify input hashes, exact retained identities, unique 7182 paths, whole connected groups and all-32-class fold coverage.",
+  "type": "object",
+  "required": ["schema_version", "protocol", "name", "status", "base_manifest_sha256", "base_manifest_canonical_sha256", "inputs", "dataset_root", "classes", "algorithm", "training", "consumer_contract", "limitations", "assignment_sha256", "groups", "folds", "summary"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "protocol": {"const": "plantwild_group_sensitivity_v1"},
+    "name": {"type": "string", "minLength": 1},
+    "status": {"const": "prepared_not_trained"},
+    "base_manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "base_manifest_canonical_sha256": {"$ref": "#/$defs/sha256"},
+    "near_audit_manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "assignment_sha256": {"$ref": "#/$defs/sha256"},
+    "inputs": {"type": "object", "minProperties": 9, "additionalProperties": {"$ref": "#/$defs/sha256"}},
+    "dataset_root": {"const": "ml/data/raw/plantwild_subset"},
+    "n_samples": {"const": 7182},
+    "n_target_classes": {"const": 32},
+    "classes": {"type": "array", "minItems": 38, "maxItems": 38, "uniqueItems": true, "items": {"type": "string"}},
+    "algorithm": {
+      "type": "object",
+      "required": ["version", "n_splits", "seed", "edges", "component", "allocator", "exclude_cross_label_groups", "remove_samples"],
+      "properties": {
+        "version": {"const": "all_candidate_cc_histogram_greedy_v1"},
+        "n_splits": {"const": 5}, "seed": {"const": 42},
+        "exclude_cross_label_groups": {"const": false}, "remove_samples": {"const": false}
+      }
+    },
+    "training": {
+      "type": "object",
+      "required": ["model", "init", "epochs", "folds", "batch_size", "img_size", "strong_aug", "backbone_lr", "head_lr", "weight_decay", "label_smoothing", "checkpoint_sha256", "forbid_test_or_oof_model_selection", "forbid_accuracy_based_edge_selection"],
+      "properties": {
+        "model": {"const": "swin_t"}, "init": {"const": "pv"},
+        "epochs": {"const": 4}, "folds": {"const": 5},
+        "img_size": {"const": 224}, "batch_size": {"const": 64},
+        "strong_aug": {"const": false}, "backbone_lr": {"const": 0.0001},
+        "head_lr": {"const": 0.001}, "weight_decay": {"const": 0.0001},
+        "label_smoothing": {"const": 0.1},
+        "checkpoint_sha256": {"const": "4931e6761a8d24caa8dc817c59d030fd2f04d13041c8c2d165268ddd09609a59"},
+        "forbid_test_or_oof_model_selection": {"const": true},
+        "forbid_accuracy_based_edge_selection": {"const": true}
+      }
+    },
+    "groups": {"type": "array", "minItems": 5, "items": {"$ref": "#/$defs/group"}},
+    "folds": {"type": "array", "minItems": 7182, "maxItems": 7182, "items": {"$ref": "#/$defs/sample"}},
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "summary": {"type": "object"},
+    "consumer_contract": {"type": "object", "required": ["row_list", "path", "label", "join", "split", "evaluation"], "properties": {"row_list": {"const": "folds"}}}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "fold": {"type": "integer", "minimum": 0, "maximum": 4},
+    "group_id": {"type": "string", "pattern": "^candidate_cc_[0-9a-f]{64}$"},
+    "relative_path": {"type": "string", "minLength": 1, "pattern": "^[^/\\\\:]+/[^\\\\:]+$"},
+    "group": {
+      "type": "object", "required": ["group", "fold", "n", "cross_label", "labels", "members"],
+      "properties": {
+        "group": {"$ref": "#/$defs/group_id"}, "fold": {"$ref": "#/$defs/fold"},
+        "n": {"type": "integer", "minimum": 1}, "cross_label": {"type": "boolean"},
+        "labels": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 0, "maximum": 37}},
+        "members": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/relative_path"}}
+      }, "additionalProperties": false
+    },
+    "sample": {
+      "type": "object",
+      "required": ["path", "relative_path", "label", "true_index", "true_class", "group", "fold", "file_sha256", "pixel_sha256", "sample_id", "base_fold", "healthy"],
+      "properties": {
+        "path": {"$ref": "#/$defs/relative_path"}, "relative_path": {"$ref": "#/$defs/relative_path"},
+        "label": {"type": "integer", "minimum": 0, "maximum": 37},
+        "true_index": {"type": "integer", "minimum": 0, "maximum": 37},
+        "true_class": {"type": "string", "minLength": 1}, "group": {"$ref": "#/$defs/group_id"},
+        "fold": {"$ref": "#/$defs/fold"}, "base_fold": {"$ref": "#/$defs/fold"},
+        "healthy": {"enum": [0, 1]},
+        "file_sha256": {"$ref": "#/$defs/sha256"}, "pixel_sha256": {"$ref": "#/$defs/sha256"},
+        "sample_id": {"$ref": "#/$defs/sha256"}
+      }, "additionalProperties": false
+    }
+  }
+}
