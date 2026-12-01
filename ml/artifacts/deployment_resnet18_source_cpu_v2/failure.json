@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "status": "failed",
+  "passed": false,
+  "error_type": "ValueError",
+  "error": "No data is collected.",
+  "argv": [
+    "scripts/verify_model_deployment.py",
+    "--checkpoint",
+    "ml/runs/resnet18_224_15ep/best.pt",
+    "--data-root",
+    "ml/data/processed/plantvillage",
+    "--output-dir",
+    "ml/artifacts/deployment_resnet18_source_cpu_v2",
+    "--eval-per-class",
+    "2",
+    "--calibration-per-class",
+    "3",
+    "--no-dynamic",
+    "--threads",
+    "1",
+    "--warmup",
+    "5",
+    "--runs",
+    "30",
+    "--quantization",
+    "auto",
+    "--seed",
+    "42"
+  ],
+  "traceback": "Traceback (most recent call last):\n  File \"D:\\Desktop\\神经网络最终项目\\scripts\\verify_model_deployment.py\", line 793, in main\n    report = run_experiment(args, output)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Desktop\\神经网络最终项目\\scripts\\verify_model_deployment.py\", line 558, in run_experiment\n    quantization = quantize_model(fp32_path, int8_path, strategy, calibration, cal_root, transform)\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Desktop\\神经网络最终项目\\scripts\\verify_model_deployment.py\", line 331, in quantize_model\n    quantize_static(prepared_model, output, reader, quant_format=QuantFormat.QDQ,\n  File \"C:\\Users\\wkyln\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\onnxruntime\\quantization\\quantize.py\", line 859, in quantize_static\n    calibrator.collect_data(calibration_data_reader)\n  File \"C:\\Users\\wkyln\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\onnxruntime\\quantization\\calibrate.py\", line 529, in collect_data\n    raise ValueError(\"No data is collected.\")\nValueError: No data is collected.\n"
+}

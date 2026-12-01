@@ -1,0 +1,9 @@
+{
+  "model": "resnet18",
+  "img_size": 224,
+  "quantization": "static_int8",
+  "classes_file": "classes.json",
+  "source_checkpoint": "ml/runs/resnet18_224_15ep/best.pt",
+  "source_report": "ml/artifacts/deployment_resnet18_source_cpu_v3/deployment_report.json",
+  "domain_note": "PlantVillage source domain; real-image INT8 argmax agreement 1.0 on 76 frozen images"
+}

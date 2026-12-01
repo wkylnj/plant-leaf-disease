@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "status": "failed",
+  "passed": false,
+  "error_type": "FileNotFoundError",
+  "error": "[Errno 2] No such file or directory: 'D:/Desktop/神经网络最终项目/ml/artifacts/deployment_resnet18_source_cpu_v1/model.preprocessed-inferred.onnx'",
+  "argv": [
+    "scripts/verify_model_deployment.py",
+    "--checkpoint",
+    "ml/runs/resnet18_224_15ep/best.pt",
+    "--data-root",
+    "ml/data/processed/plantvillage",
+    "--output-dir",
+    "ml/artifacts/deployment_resnet18_source_cpu_v1",
+    "--eval-per-class",
+    "2",
+    "--calibration-per-class",
+    "3",
+    "--no-dynamic",
+    "--threads",
+    "1",
+    "--warmup",
+    "5",
+    "--runs",
+    "30",
+    "--quantization",
+    "auto",
+    "--seed",
+    "42"
+  ],
+  "traceback": "Traceback (most recent call last):\n  File \"D:\\Desktop\\神经网络最终项目\\scripts\\verify_model_deployment.py\", line 790, in main\n    report = run_experiment(args, output)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Desktop\\神经网络最终项目\\scripts\\verify_model_deployment.py\", line 555, in run_experiment\n    quantization = quantize_model(fp32_path, int8_path, strategy, calibration, cal_root, transform)\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Desktop\\神经网络最终项目\\scripts\\verify_model_deployment.py\", line 328, in quantize_model\n    quantize_static(prepared, output, reader, quant_format=QuantFormat.QDQ,\n  File \"C:\\Users\\wkyln\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\onnxruntime\\quantization\\quantize.py\", line 727, in quantize_static\n    else load_model_with_shape_infer(Path(model_input))\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\wkyln\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\onnxruntime\\quantization\\quant_utils.py\", line 1241, in load_model_with_shape_infer\n    model = onnx.load(inferred_model_path.as_posix())\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\wkyln\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\onnx\\__init__.py\", line 243, in load_model\n    model = _get_serializer(format, f).deserialize_proto(_load_bytes(f), ModelProto())\n                                                         ^^^^^^^^^^^^^^\n  File \"C:\\Users\\wkyln\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\onnx\\__init__.py\", line 180, in _load_bytes\n    with open(f, \"rb\") as readable:\n         ^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: 'D:/Desktop/神经网络最终项目/ml/artifacts/deployment_resnet18_source_cpu_v1/model.preprocessed-inferred.onnx'\n"
+}
