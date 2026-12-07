@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "status": "completed",
+  "model": {
+    "id": "resnet18-pv-plantdoc-fused-int8-v1",
+    "name": "ResNet18 融合 INT8",
+    "asset": "resnet18_fused.int8.onnx",
+    "path": "D:\\Desktop\\神经网络最终项目\\ml\\artifacts\\deployment_resnet18_fused_v1\\model.int8.onnx",
+    "bytes": 22639156,
+    "sha256": "037b64a64adb5e4fc06b088a3bd9eb790d21b01d48401b649def4ddc172c8489",
+    "ir_version": 8,
+    "opset_import": [
+      {
+        "domain": "",
+        "version": 17
+      }
+    ],
+    "input": {
+      "name": "input",
+      "shape": [
+        1,
+        3,
+        224,
+        224
+      ],
+      "type": "float32"
+    },
+    "output": {
+      "name": "logits",
+      "shape": [
+        1,
+        38
+      ],
+      "type": "float32",
+      "meaning": "log of the fused probability; softmax(output) is the fused probability"
+    },
+    "preprocess": "torchvision-pil-bicubic-256-centercrop224-imagenet-v1"
+  },
+  "fusion": {
+    "formula": "log(max(0.4*softmax(source) + 0.6*softmax(finetune), 1e-12))",
+    "weight_source": 0.4,
+    "weight_finetune": 0.6,
+    "clip": 1e-12,
+    "low_score_threshold": 0.4,
+    "design_5fold_cv_top1_by_weight_finetune": {
+      "0.5": 0.6393648792072879,
+      "0.6": 0.6783874120487436,
+      "0.7": 0.6907534520223952,
+      "1.0": 0.6972926948074825
+    },
+    "design_note": "Weights compared on 2920 PlantDoc images, each scored by the fold model that never trained on it; 0.6 kept all 38 atlas photos correct while recovering most of the field accuracy. The threshold 0.40 separates field photos into ~82% correct above and ~44% correct below (CV, FP32 design)."
+  },
+  "components": {
+    "source": {
+      "path": "D:\\Desktop\\神经网络最终项目\\ml\\artifacts\\deployment_resnet18_source_cpu_v3\\model.int8.onnx",
+      "sha256": "c5e960d0a645aa8ff52a0f6ee27c29320252d0d16db596edbfeb4efcae7e939e",
+      "report": "ml/artifacts/deployment_resnet18_source_cpu_v3/deployment_report.json",
+      "checkpoint_sha256": "828087b7184c1034b960b683946e255776583a6182f003f62ee22041335e51b9",
+      "training": "PlantVillage only"
+    },
+    "finetune": {
+      "checkpoint": "D:\\Desktop\\神经网络最终项目\\ml\\runs\\resnet18_224_15ep\\plantdoc_ft_weights\\fold_0_final.pt",
+      "checkpoint_sha256": "ccdae64f19b15bf0ce53c9712261b9b74fac06c478146bd45475f292ea321405",
+      "training": {
+        "protocol": "plantdoc_supervised_domain_adaptation_v1",
+        "fold": 0,
+        "n_train": 2331,
+        "n_val": 589,
+        "config": {
+          "model": "resnet18",
+          "folds": 5,
+          "epochs": 4,
+          "img_size": 224,
+          "batch_size": 64,
+          "backbone_lr": 0.0001,
+          "head_lr": 0.001,
+          "weight_decay": 0.0001,
+          "label_smoothing": 0.1,
+          "optimizer": "AdamW",
+          "scheduler": "CosineAnnealingLR(per-epoch)",
+          "seed": 42,
+          "strong_aug": false,
+          "freeze_bn": false,
+          "limit_per_class": 0,
+          "limit_batches": 0,
+          "head_classes": 38,
+          "num_workers": 0
+        },
+        "source_checkpoint_sha256": "828087b7184c1034b960b683946e255776583a6182f003f62ee22041335e51b9",
+        "fold_metrics": {
+          "top1_acc": 0.708,
+          "top3_acc": 0.9049,
+          "crop_acc": 0.8489
+        },
+        "note": "有监督域适应权重：用 PlantDoc 标签微调。仅在其留出折上评估过，不能当作 PlantWild 或其他目标域的零样本泛化结果。"
+      },
+      "fp32_onnx_sha256": "f62d7671540ce35c66737e3b8e175f3ee4105dc08e8dd087a57418acfec9309e",
+      "int8_onnx_sha256": "c12e13e1a044f9c9292e50a469b9c217b282941694a76d72041ff49b0380a12b",
+      "quantization": {
+        "strategy": "static_qdq",
+        "op_types": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "activation_type": "QUInt8",
+        "weight_type": "QInt8",
+        "per_channel": true,
+        "calibration_method": "MinMax",
+        "calibration_samples_consumed": 195,
+        "plantvillage_calibration": "ml/artifacts/deployment_resnet18_source_cpu_v3/calibration_manifest.json",
+        "plantdoc_calibration": "3 per class from folds != 0 (fold_0 validation excluded)",
+        "calibration_files_sha256": "c608d678f713bf69bc0dee5206cd4ff966505c6eab2e6dd7e2b8863d9c758ed8"
+      }
+    }
+  },
+  "evaluation": {
+    "note": "Real images through the exact packaged INT8 graph on desktop CPU; not Android results.",
+    "sets": {
+      "atlas_clean_38": {
+        "source_int8": {
+          "top1": 1.0,
+          "top3": 1.0,
+          "mean_top1_confidence": 0.9064612886021327
+        },
+        "finetune_fp32": {
+          "top1": 0.7368421052631579,
+          "top3": 0.9473684210526315,
+          "mean_top1_confidence": 0.5811822725928305
+        },
+        "finetune_int8": {
+          "top1": 0.7368421052631579,
+          "top3": 0.9736842105263158,
+          "mean_top1_confidence": 0.5785006138257124,
+          "top1_agreement_vs_finetune_fp32": 0.9736842105263158,
+          "mean_abs_prob_diff_vs_finetune_fp32": 0.0017273279365368317
+        },
+        "fused_reference": {
+          "top1": 1.0,
+          "top3": 1.0,
+          "mean_top1_confidence": 0.6682866172853902
+        },
+        "fused_int8": {
+          "top1": 1.0,
+          "top3": 1.0,
+          "mean_top1_confidence": 0.666237190456538,
+          "top1_agreement_vs_fused_reference": 1.0,
+          "mean_abs_prob_diff_vs_fused_reference": 0.0010363968884940513
+        }
+      },
+      "plantvillage_test_76": {
+        "source_int8": {
+          "top1": 1.0,
+          "top3": 1.0,
+          "mean_top1_confidence": 0.8881729512903259
+        },
+        "finetune_fp32": {
+          "top1": 0.7763157894736842,
+          "top3": 0.9078947368421053,
+          "mean_top1_confidence": 0.6042957709334269
+        },
+        "finetune_int8": {
+          "top1": 0.75,
+          "top3": 0.9210526315789473,
+          "mean_top1_confidence": 0.5995377178159766,
+          "top1_agreement_vs_finetune_fp32": 0.9605263157894737,
+          "mean_abs_prob_diff_vs_finetune_fp32": 0.0015384505476372988
+        },
+        "fused_reference": {
+          "top1": 0.9473684210526315,
+          "top3": 1.0,
+          "mean_top1_confidence": 0.6842880050725506
+        },
+        "fused_int8": {
+          "top1": 0.9473684210526315,
+          "top3": 1.0,
+          "mean_top1_confidence": 0.6827087467516342,
+          "top1_agreement_vs_fused_reference": 1.0,
+          "mean_abs_prob_diff_vs_fused_reference": 0.0009230705167613623
+        }
+      },
+      "plantdoc_fold0_heldout_589": {
+        "source_int8": {
+          "top1": 0.27164685908319186,
+          "top3": 0.4770797962648557,
+          "mean_top1_confidence": 0.4328658436745682
+        },
+        "finetune_fp32": {
+          "top1": 0.7079796264855688,
+          "top3": 0.9049235993208828,
+          "mean_top1_confidence": 0.6314589901560401
+        },
+        "finetune_int8": {
+          "top1": 0.7028862478777589,
+          "top3": 0.9049235993208828,
+          "mean_top1_confidence": 0.6258801668885242,
+          "top1_agreement_vs_finetune_fp32": 0.9490662139219015,
+          "mean_abs_prob_diff_vs_finetune_fp32": 0.0019296431611276184
+        },
+        "fused_reference": {
+          "top1": 0.7062818336162988,
+          "top3": 0.8794567062818336,
+          "mean_top1_confidence": 0.47825427805466286
+        },
+        "fused_int8": {
+          "top1": 0.7045840407470289,
+          "top3": 0.8828522920203735,
+          "mean_top1_confidence": 0.4740460318850645,
+          "top1_agreement_vs_fused_reference": 0.9643463497453311,
+          "mean_abs_prob_diff_vs_fused_reference": 0.001157785893190457
+        }
+      }
+    },
+    "latency_desktop_2_threads_batch1": {
+      "source_int8": {
+        "median_ms": 6.344649998936802,
+        "p90_ms": 6.887540023308247
+      },
+      "fused_int8": {
+        "median_ms": 12.12120003765449,
+        "p90_ms": 14.16293007787317
+      }
+    }
+  },
+  "limits": [
+    "The fine-tune used PlantDoc labels (supervised domain adaptation); this is not zero-shot generalization and it was not evaluated on PlantWild or the user's own photos.",
+    "plantdoc_fold0_heldout_589 is the only field set here that the fold_0 fine-tune and its calibration never saw; plantdoc_fold0_heldout accuracy does not include calibration overlap by construction.",
+    "Accuracy on clean PlantVillage-style photos drops slightly (76-image check) because the fine-tune was pulled toward field imagery.",
+    "Android CPU compatibility, memory and latency require device validation; no NNAPI/GPU claim."
+  ]
+}

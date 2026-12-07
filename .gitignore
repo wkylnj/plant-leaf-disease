@@ -96,6 +96,9 @@ _swin_upload/
 # Kaggle model-suite entrypoints are rendered from the tracked template.
 kaggle/model_suite_*/run.py
 
+# Design-tool scratch space (candidate image crops), not project output
+.taste-skill/
+
 # PlantWild CV local-only caches and smoke/preparation outputs
 ml/artifacts/plantwild_cv_protocol/_source_hash_cache.json
 ml/runs/swin_t_224_15ep/plantwild_ft_cv_smoke*/
