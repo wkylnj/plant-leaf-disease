@@ -1,0 +1,91 @@
+{
+  "model_id": "resnet18-pv-plantdoc-fused-int8-v1",
+  "model_sha256": "037b64a64adb5e4fc06b088a3bd9eb790d21b01d48401b649def4ddc172c8489",
+  "torch": "2.6.0+cpu",
+  "torchvision": "0.21.0+cpu",
+  "pillow": "12.3.0",
+  "onnxruntime_reference": "1.29.0",
+  "cases": [
+    {
+      "case": "red",
+      "width": 256,
+      "height": 256,
+      "top3": [
+        20,
+        24,
+        4
+      ]
+    },
+    {
+      "case": "gradient_small",
+      "width": 73,
+      "height": 61,
+      "top3": [
+        17,
+        3,
+        6
+      ]
+    },
+    {
+      "case": "wide_odd",
+      "width": 513,
+      "height": 273,
+      "top3": [
+        4,
+        24,
+        16
+      ]
+    },
+    {
+      "case": "tall_odd",
+      "width": 273,
+      "height": 511,
+      "top3": [
+        4,
+        24,
+        16
+      ]
+    },
+    {
+      "case": "downsample",
+      "width": 1031,
+      "height": 777,
+      "top3": [
+        24,
+        4,
+        17
+      ]
+    },
+    {
+      "case": "tiny",
+      "width": 5,
+      "height": 7,
+      "top3": [
+        10,
+        17,
+        8
+      ]
+    },
+    {
+      "case": "leaf",
+      "width": 680,
+      "height": 440,
+      "top3": [
+        30,
+        21,
+        20
+      ]
+    },
+    {
+      "case": "leaf_odd",
+      "width": 513,
+      "height": 273,
+      "top3": [
+        30,
+        21,
+        20
+      ]
+    }
+  ],
+  "scope": "Numeric preprocessing/runtime parity, not accuracy or Android latency."
+}

@@ -105,7 +105,7 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun InfoSection(content: @Composable () -> Unit) {
     Surface(color = Color.White, shape = RoundedCornerShape(8.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     }
 }
 

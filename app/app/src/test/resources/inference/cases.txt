@@ -1,0 +1,8 @@
+red
+gradient_small
+wide_odd
+tall_odd
+downsample
+tiny
+leaf
+leaf_odd

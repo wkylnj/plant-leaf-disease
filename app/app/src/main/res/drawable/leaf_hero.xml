@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 首页 Hero 装饰叶片：原创双叶线稿，仅用于视觉层次。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <path
+        android:fillColor="#E6F1E7"
+        android:pathData="M100,184 C100,128 118,70 178,28 C182,92 156,152 100,184 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#245840"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M100,184 C100,128 118,70 178,28 C182,92 156,152 100,184 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#245840"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M100,184 C122,136 146,88 174,34" />
+    <path
+        android:fillColor="#DCEEE0"
+        android:pathData="M100,184 C100,134 80,84 26,44 C20,104 44,156 100,184 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#245840"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M100,184 C100,134 80,84 26,44 C20,104 44,156 100,184 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#245840"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M100,184 C82,138 60,92 30,48" />
+</vector>
