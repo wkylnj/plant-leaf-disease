@@ -1,0 +1,114 @@
+{
+  "model_id": "resnet18-pv-plantdoc-fused-int8-v1",
+  "name": "ResNet18 融合 INT8",
+  "asset": "resnet18_fused.int8.onnx",
+  "sha256": "037b64a64adb5e4fc06b088a3bd9eb790d21b01d48401b649def4ddc172c8489",
+  "bytes": 22639156,
+  "classes_sha256": "5855bfb692825c5d6e2227e4275ccf852a8dd1c61eadc4c1823ac965855f80a7",
+  "source_classes_sha256": "b61940964a6f92100666d52ca140fd5ccbd796cd006916bff0c043b82532e39f",
+  "preprocess": "torchvision-pil-bicubic-256-centercrop224-imagenet-v1",
+  "input": {
+    "name": "input",
+    "shape": [
+      1,
+      3,
+      224,
+      224
+    ],
+    "type": "float32"
+  },
+  "output": {
+    "name": "logits",
+    "shape": [
+      1,
+      38
+    ],
+    "type": "float32",
+    "meaning": "log of the fused probability; softmax(output) is the fused probability"
+  },
+  "fusion": {
+    "formula": "log(max(0.4*softmax(source) + 0.6*softmax(finetune), 1e-12))",
+    "weight_source": 0.4,
+    "weight_finetune": 0.6,
+    "clip": 1e-12,
+    "low_score_threshold": 0.4,
+    "design_5fold_cv_top1_by_weight_finetune": {
+      "0.5": 0.6393648792072879,
+      "0.6": 0.6783874120487436,
+      "0.7": 0.6907534520223952,
+      "1.0": 0.6972926948074825
+    },
+    "design_note": "Weights compared on 2920 PlantDoc images, each scored by the fold model that never trained on it; 0.6 kept all 38 atlas photos correct while recovering most of the field accuracy. The threshold 0.40 separates field photos into ~82% correct above and ~44% correct below (CV, FP32 design)."
+  },
+  "components": {
+    "source": {
+      "path": "D:\\Desktop\\神经网络最终项目\\ml\\artifacts\\deployment_resnet18_source_cpu_v3\\model.int8.onnx",
+      "sha256": "c5e960d0a645aa8ff52a0f6ee27c29320252d0d16db596edbfeb4efcae7e939e",
+      "report": "ml/artifacts/deployment_resnet18_source_cpu_v3/deployment_report.json",
+      "checkpoint_sha256": "828087b7184c1034b960b683946e255776583a6182f003f62ee22041335e51b9",
+      "training": "PlantVillage only"
+    },
+    "finetune": {
+      "checkpoint": "D:\\Desktop\\神经网络最终项目\\ml\\runs\\resnet18_224_15ep\\plantdoc_ft_weights\\fold_0_final.pt",
+      "checkpoint_sha256": "ccdae64f19b15bf0ce53c9712261b9b74fac06c478146bd45475f292ea321405",
+      "training": {
+        "protocol": "plantdoc_supervised_domain_adaptation_v1",
+        "fold": 0,
+        "n_train": 2331,
+        "n_val": 589,
+        "config": {
+          "model": "resnet18",
+          "folds": 5,
+          "epochs": 4,
+          "img_size": 224,
+          "batch_size": 64,
+          "backbone_lr": 0.0001,
+          "head_lr": 0.001,
+          "weight_decay": 0.0001,
+          "label_smoothing": 0.1,
+          "optimizer": "AdamW",
+          "scheduler": "CosineAnnealingLR(per-epoch)",
+          "seed": 42,
+          "strong_aug": false,
+          "freeze_bn": false,
+          "limit_per_class": 0,
+          "limit_batches": 0,
+          "head_classes": 38,
+          "num_workers": 0
+        },
+        "source_checkpoint_sha256": "828087b7184c1034b960b683946e255776583a6182f003f62ee22041335e51b9",
+        "fold_metrics": {
+          "top1_acc": 0.708,
+          "top3_acc": 0.9049,
+          "crop_acc": 0.8489
+        },
+        "note": "有监督域适应权重：用 PlantDoc 标签微调。仅在其留出折上评估过，不能当作 PlantWild 或其他目标域的零样本泛化结果。"
+      },
+      "fp32_onnx_sha256": "f62d7671540ce35c66737e3b8e175f3ee4105dc08e8dd087a57418acfec9309e",
+      "int8_onnx_sha256": "c12e13e1a044f9c9292e50a469b9c217b282941694a76d72041ff49b0380a12b",
+      "quantization": {
+        "strategy": "static_qdq",
+        "op_types": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "activation_type": "QUInt8",
+        "weight_type": "QInt8",
+        "per_channel": true,
+        "calibration_method": "MinMax",
+        "calibration_samples_consumed": 195,
+        "plantvillage_calibration": "ml/artifacts/deployment_resnet18_source_cpu_v3/calibration_manifest.json",
+        "plantdoc_calibration": "3 per class from folds != 0 (fold_0 validation excluded)",
+        "calibration_files_sha256": "c608d678f713bf69bc0dee5206cd4ff966505c6eab2e6dd7e2b8863d9c758ed8"
+      }
+    }
+  },
+  "report": "ml/artifacts/deployment_resnet18_fused_v1/deployment_report.json",
+  "limits": [
+    "The fine-tune used PlantDoc labels (supervised domain adaptation); this is not zero-shot generalization and it was not evaluated on PlantWild or the user's own photos.",
+    "plantdoc_fold0_heldout_589 is the only field set here that the fold_0 fine-tune and its calibration never saw; plantdoc_fold0_heldout accuracy does not include calibration overlap by construction.",
+    "Accuracy on clean PlantVillage-style photos drops slightly (76-image check) because the fine-tune was pulled toward field imagery.",
+    "Android CPU compatibility, memory and latency require device validation; no NNAPI/GPU claim."
+  ]
+}

@@ -1,0 +1,3 @@
+# Keep checksum-bound label bytes identical across build platforms.
+classes.properties text eol=lf
+*.onnx binary

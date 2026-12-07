@@ -14,6 +14,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 后端地址。10.0.2.2 是安卓模拟器访问宿主机 127.0.0.1 的固定别名，
         // 真机要改成电脑在局域网里的 IP（如 http://192.168.1.10:8000）。
@@ -44,6 +45,12 @@ android {
         }
     }
 
+    androidResources {
+        noCompress += "onnx"
+    }
+
+    sourceSets.getByName("test").resources.srcDir("src/main/assets")
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
@@ -57,6 +64,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
 
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -67,6 +76,8 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    // Same native runtime version as Android, for golden CPU inference on the build host.
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.23.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }
