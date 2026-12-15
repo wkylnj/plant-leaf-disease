@@ -12,6 +12,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import android.util.Log
 import com.wkylnj.plantdoctor.inference.AndroidLeafClassifier
+import com.wkylnj.plantdoctor.inference.AndroidLeafGate
+import com.wkylnj.plantdoctor.inference.LeafGateFailure
+import com.wkylnj.plantdoctor.inference.LeafGateInstallError
+import com.wkylnj.plantdoctor.inference.LeafGatedResult
+import com.wkylnj.plantdoctor.inference.LeafGateState
 import com.wkylnj.plantdoctor.inference.LeafModelState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +32,7 @@ import java.util.UUID
 sealed interface DemoOutcome {
     data object Idle : DemoOutcome
     data object Processing : DemoOutcome
+    data object NonLeaf : DemoOutcome
     data class RecognitionFailed(val message: String) : DemoOutcome
     data class Ready(
         val result: DemoResult,
@@ -40,6 +46,9 @@ sealed interface DemoOutcome {
 /** 真实本机 ONNX 推理 + 私有目录持久化；不调用服务器。 */
 class PreviewViewModel(private val app: Application, private val savedState: SavedStateHandle) : AndroidViewModel(app) {
     private val classifier = AndroidLeafClassifier(app)
+    private val gate = AndroidLeafGate(app)
+    private val _gateState = MutableStateFlow<LeafGateState>(LeafGateState.Checking)
+    val gateState = _gateState.asStateFlow()
     private val _modelState = MutableStateFlow<LeafModelState>(LeafModelState.Loading)
     val modelState = _modelState.asStateFlow()
     private var modelLoadJob: Job? = null
@@ -52,6 +61,19 @@ class PreviewViewModel(private val app: Application, private val savedState: Sav
     private val uiPreferences = app.getSharedPreferences("leaf-preview", Context.MODE_PRIVATE)
     private val _showCaptureGuide = MutableStateFlow(!uiPreferences.getBoolean("capture-guide-seen", false))
     val showCaptureGuide = _showCaptureGuide.asStateFlow()
+    private val _assist = MutableStateFlow(
+        AssistPreferences(
+            shakeToCapture = uiPreferences.getBoolean(AssistPreferences.KEY_SHAKE, AssistPreferences.DEFAULT_SHAKE),
+            speakResult = uiPreferences.getBoolean(AssistPreferences.KEY_SPEAK, AssistPreferences.DEFAULT_SPEAK),
+            largeTouch = uiPreferences.getBoolean(AssistPreferences.KEY_LARGE_TOUCH, AssistPreferences.DEFAULT_LARGE_TOUCH),
+        ),
+    )
+    val assist = _assist.asStateFlow()
+    private val _appearance = MutableStateFlow(
+        AppearanceMode.fromStorage(uiPreferences.getString(AppearanceMode.KEY, AppearanceMode.DEFAULT)),
+    )
+    val appearance = _appearance.asStateFlow()
+    private val autoSpeech = ResultSpeechOnce()
     private val _nav = MutableStateFlow(NavStack())
     val nav = _nav.asStateFlow()
     private val _records = MutableStateFlow<List<DemoRecord>>(emptyList())
@@ -92,7 +114,41 @@ class PreviewViewModel(private val app: Application, private val savedState: Sav
     private var pendingRecord: DemoRecord? = null
     private var pendingPhoto: PhotoSource? = null
 
-    init { reloadHistory(); cleanCaptureCache(); reloadModel() }
+    init {
+        reloadHistory()
+        cleanCaptureCache()
+        reloadModel()
+        viewModelScope.launch {
+            try {
+                _gateState.value = if (gate.isInstalled()) LeafGateState.Ready else LeafGateState.Missing
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w("LeafGate", "Cannot find installed model", failure)
+                _gateState.value = LeafGateState.ImportFailed("无法读取本机门禁模型，请重新导入。")
+            }
+        }
+    }
+
+    fun installGateModels(files: List<Uri>) {
+        if (files.isEmpty() || (_gateState.value !is LeafGateState.Missing &&
+                _gateState.value !is LeafGateState.ImportFailed) || _outcome.value is DemoOutcome.Processing) return
+        _gateState.value = LeafGateState.Importing(0)
+        viewModelScope.launch {
+            try {
+                gate.install(files) { _gateState.value = LeafGateState.Importing(it) }
+                _gateState.value = LeafGateState.Ready
+            } catch (cancelled: CancellationException) {
+                _gateState.value = LeafGateState.Missing
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w("LeafGate", "Model import failed", failure)
+                _gateState.value = LeafGateState.ImportFailed(
+                    (failure as? LeafGateInstallError)?.message ?: "导入未完成，请检查本机存储空间和文件是否可读。",
+                )
+            }
+        }
+    }
 
     fun reloadModel() {
         if (modelLoadJob?.isActive == true) return
@@ -118,6 +174,7 @@ class PreviewViewModel(private val app: Application, private val savedState: Sav
 
     override fun onCleared() {
         classifier.close()
+        gate.close()
         super.onCleared()
     }
 
@@ -150,6 +207,39 @@ class PreviewViewModel(private val app: Application, private val savedState: Sav
         _showCaptureGuide.value = false
         uiPreferences.edit().putBoolean("capture-guide-seen", true).apply()
     }
+
+    fun setShakeToCapture(enabled: Boolean) = updateAssist(AssistPreferences.KEY_SHAKE) { it.copy(shakeToCapture = enabled) }
+    fun setSpeakResult(enabled: Boolean) = updateAssist(AssistPreferences.KEY_SPEAK) { it.copy(speakResult = enabled) }
+    fun setLargeTouch(enabled: Boolean) = updateAssist(AssistPreferences.KEY_LARGE_TOUCH) { it.copy(largeTouch = enabled) }
+
+    fun setAppearance(mode: AppearanceMode) {
+        if (_appearance.value == mode) return
+        _appearance.value = mode
+        uiPreferences.edit().putString(AppearanceMode.KEY, mode.name).apply()
+    }
+
+    private inline fun updateAssist(key: String, reduce: (AssistPreferences) -> AssistPreferences) {
+        val next = reduce(_assist.value)
+        _assist.value = next
+        uiPreferences.edit().putBoolean(key, when (key) {
+            AssistPreferences.KEY_SHAKE -> next.shakeToCapture
+            AssistPreferences.KEY_SPEAK -> next.speakResult
+            else -> next.largeTouch
+        }).apply()
+    }
+
+    /** 回调读最新状态，避免主页退出后旧采样仍能触发。前台与外部输入由界面层把关。 */
+    val shakeCaptureArmed: Boolean
+        get() = isShakeCaptureArmed(
+            _assist.value, _nav.value, _outcome.value,
+            launchBlocked = _pendingCameraUri.value != null || _permissionHelp.value ||
+                _hint.value != null || _feedbackRecordId.value != null,
+        )
+
+    /** 保存、返回前台或旋转屏幕后不应重播同一条识别结果。 */
+    fun claimAutoSpeech(resultId: String): Boolean =
+        _assist.value.speakResult && _nav.value.current == PreviewRoute.Result &&
+            (_outcome.value as? DemoOutcome.Ready)?.result?.id == resultId && autoSpeech.take(resultId)
 
     fun refreshStorageUsage() {
         if (_storageUsageLoading.value) return
@@ -324,6 +414,7 @@ class PreviewViewModel(private val app: Application, private val savedState: Sav
     fun startRecognition() {
         if (_photoSource.value == null) { _hint.value = "请先拍照、选择相册图片或使用示例"; return }
         if (_modelState.value !is LeafModelState.Ready) { _hint.value = "请先在预览页加载本机模型。"; return }
+        if (_gateState.value != LeafGateState.Ready) { _hint.value = "请先在预览页导入离线叶片门禁模型。"; return }
         if (_outcome.value is DemoOutcome.Processing) return
         _nav.update { it.push(PreviewRoute.Result) }
         beginRecognition()
@@ -337,13 +428,30 @@ class PreviewViewModel(private val app: Application, private val savedState: Sav
             _outcome.value = DemoOutcome.RecognitionFailed("本机模型尚未就绪，请返回预览重新加载。")
             return
         }
+        if (_gateState.value != LeafGateState.Ready) {
+            _outcome.value = DemoOutcome.RecognitionFailed("离线叶片门禁尚未就绪，请返回预览导入模型。")
+            return
+        }
+        pendingPhoto = null
+        pendingRecord = null
         val myGeneration = ++generation
         recognitionJob?.cancel()
         _outcome.value = DemoOutcome.Processing
         recognitionJob = viewModelScope.launch {
             try {
-                val prediction = classifier.predict((source as? PhotoSource.UriPhoto)?.uri)
+                val checked = classifier.predictGated((source as? PhotoSource.UriPhoto)?.uri, gate::checkLeaf)
                 if (myGeneration != generation) return@launch
+                val prediction = when (checked) {
+                    is LeafGatedResult.Accepted -> checked.prediction
+                    LeafGatedResult.NotLeaf -> {
+                        _outcome.value = DemoOutcome.NonLeaf
+                        return@launch
+                    }
+                    LeafGatedResult.Unclear -> {
+                        _outcome.value = DemoOutcome.RecognitionFailed("本机模型无法确认图中有叶片，未进行病害识别。建议更换清晰的叶片照片。")
+                        return@launch
+                    }
+                }
                 val result = prediction.toResult("local_${UUID.randomUUID()}")
                 pendingPhoto = source
                 pendingRecord = DemoRecord(
@@ -358,7 +466,7 @@ class PreviewViewModel(private val app: Application, private val savedState: Sav
             } catch (failure: Exception) {
                 Log.e("LeafInference", "Image inference failed", failure)
                 if (myGeneration == generation) _outcome.value = DemoOutcome.RecognitionFailed(
-                    if (failure is IllegalArgumentException || failure is IllegalStateException)
+                    if (failure is LeafGateFailure || failure is IllegalArgumentException || failure is IllegalStateException)
                         failure.message ?: "照片处理失败，请换一张照片后重试。"
                     else "识别未完成。请检查照片能否在本机打开，再重新选择或重试。")
             } catch (failure: LinkageError) {

@@ -39,6 +39,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +59,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -200,11 +203,12 @@ internal fun LeafPreferenceRow(
 ) {
     val p = PreviewTokens.Palette
     val s = PreviewTokens.Space
+    val largeTouch = LocalPreviewLargeTouch.current
     val tint = (if (danger) p.danger else p.ink).copy(alpha = if (enabled) 1f else 0.45f)
     Row(
         Modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClickLabel = title, onClick = onClick) else Modifier)
-            .heightIn(min = PreviewTokens.Layout.preferenceRow)
+            .heightIn(min = if (largeTouch) PreviewTokens.Layout.preferenceRowLarge else PreviewTokens.Layout.preferenceRow)
             .padding(horizontal = s.cardGap, vertical = s.inner),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -227,5 +231,58 @@ internal fun LeafPreferenceRow(
             Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = p.inkSoft,
                 modifier = Modifier.size(PreviewTokens.Layout.icon))
         }
+    }
+}
+
+/**
+ * 带开关的偏好行。整行可点，等同于点击开关本身，
+ * 便于湿手或戴手套时不必精确点中小控件（FR-45）。
+ * unavailableReason 非空时开关置灰并说明原因。
+ */
+@Composable
+internal fun LeafSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    description: String? = null,
+    unavailableReason: String? = null,
+) {
+    val p = PreviewTokens.Palette
+    val s = PreviewTokens.Space
+    val largeTouch = LocalPreviewLargeTouch.current
+    val enabled = unavailableReason == null
+    val tint = p.ink.copy(alpha = if (enabled) 1f else 0.45f)
+    val stateDescription = if (!enabled) "不可用" else if (checked) "已开启" else "已关闭"
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(
+                enabled = enabled,
+                role = Role.Switch,
+                onClickLabel = title,
+                onClick = { onCheckedChange(!checked) },
+            )
+            .semantics { this.stateDescription = stateDescription }
+            .heightIn(min = if (largeTouch) PreviewTokens.Layout.preferenceRowLarge else PreviewTokens.Layout.preferenceRow)
+            .padding(horizontal = s.cardGap, vertical = s.inner),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+            Text(title, style = PreviewTokens.Type.body, color = tint)
+            val note = unavailableReason ?: description
+            if (note != null) Text(note, style = PreviewTokens.Type.caption, color = p.inkSoft)
+        }
+        Spacer(Modifier.size(s.sm))
+        Switch(
+            checked = checked && enabled,
+            onCheckedChange = if (enabled) onCheckedChange else null,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = p.onPrimaryButton,
+                checkedTrackColor = p.primaryButton,
+                uncheckedThumbColor = p.inkSoft,
+                uncheckedTrackColor = p.neutralBg,
+                uncheckedBorderColor = p.line,
+            ),
+        )
     }
 }

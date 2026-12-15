@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.wkylnj.plantdoctor.inference.LeafGateState
 import com.wkylnj.plantdoctor.inference.LeafModelSpec
 import com.wkylnj.plantdoctor.inference.LeafModelState
 
@@ -43,6 +44,8 @@ fun PreviewCaptureScreen(
     photoSource: PhotoSource?,
     hint: String?,
     modelState: LeafModelState,
+    gateState: LeafGateState,
+    onImportGate: () -> Unit,
     onBack: () -> Unit,
     onCamera: () -> Unit,
     onGallery: () -> Unit,
@@ -57,7 +60,7 @@ fun PreviewCaptureScreen(
     val photoState by rememberDecodedPhoto(photoSource)
     val ready = photoState.canDisplayPhoto
     val failed = photoState is PhotoLoadState.Failed
-    val modelReady = modelState is LeafModelState.Ready
+    val modelReady = modelState is LeafModelState.Ready && gateState == LeafGateState.Ready
     var showFullPhoto by rememberSaveable(photoSource) { mutableStateOf(false) }
 
     LeafScaffold {
@@ -146,6 +149,7 @@ fun PreviewCaptureScreen(
                     is LeafModelState.Ready -> Unit
                 }
 
+                LeafGateSetupCard(gateState, onImportGate)
                 LeafButton(
                     if (modelReady) "开始识别" else "模型未就绪",
                     onStart,
@@ -184,4 +188,29 @@ fun PreviewCaptureScreen(
     }
 
     if (showFullPhoto && ready) PreviewFullPhotoDialog(photoState) { showFullPhoto = false }
+}
+
+@Composable
+private fun LeafGateSetupCard(state: LeafGateState, onImport: () -> Unit) {
+    if (state == LeafGateState.Ready) return
+    val s = PreviewTokens.Space
+    val p = PreviewTokens.Palette
+    GlassCard(modifier = Modifier.fillMaxWidth(), padding = s.inner) {
+        Column(verticalArrangement = Arrangement.spacedBy(s.sm)) {
+            Text("离线叶片检查", style = PreviewTokens.Type.subtitle)
+            when (state) {
+                LeafGateState.Checking -> Text("正在检查本机模型文件…", style = PreviewTokens.Type.body, color = p.inkSoft)
+                is LeafGateState.Importing -> Text("正在复制并校验模型：${state.percent}%", style = PreviewTokens.Type.body, color = p.inkSoft)
+                LeafGateState.Missing, is LeafGateState.ImportFailed -> {
+                    Text(
+                        (state as? LeafGateState.ImportFailed)?.message
+                            ?: "首次使用需同时导入提供的两个 GGUF 文件。导入后无需联网，照片不会上传。",
+                        style = PreviewTokens.Type.body, color = p.inkSoft,
+                    )
+                    LeafButton("导入离线模型", onImport, style = LeafButtonStyle.SECONDARY, modifier = Modifier.fillMaxWidth())
+                }
+                LeafGateState.Ready -> Unit
+            }
+        }
+    }
 }

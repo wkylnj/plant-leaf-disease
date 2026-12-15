@@ -149,8 +149,13 @@ fun LeafButton(
         targetValue = if (pressed && enabled && LocalPreviewMotionEnabled.current) 0.97f else 1f,
         animationSpec = tween(PreviewTokens.Motion.PRESS),
     )
+    val minHeight = when (style) {
+        LeafButtonStyle.PRIMARY, LeafButtonStyle.SECONDARY ->
+            if (LocalPreviewLargeTouch.current) PreviewTokens.Layout.largeTouchMin else PreviewTokens.Layout.primaryAction
+        else -> currentTouchMin
+    }
     val buttonModifier = modifier
-        .heightIn(min = if (style == LeafButtonStyle.PRIMARY || style == LeafButtonStyle.SECONDARY) PreviewTokens.Layout.primaryAction else PreviewTokens.Space.touchMin)
+        .heightIn(min = minHeight)
         .graphicsLayer { scaleX = scale; scaleY = scale }
     val shape = RoundedCornerShape(PreviewTokens.Radius.pill)
     val p = PreviewTokens.Palette

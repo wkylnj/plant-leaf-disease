@@ -4,11 +4,42 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val leafVlmSourceDir = providers.gradleProperty("leafVlmSourceDir")
+val leafVlmAbi = providers.gradleProperty("leafVlmAbi")
+// 本机 cmake 在同时启用 C 和 CXX 时崩溃（0xC0000409），临时跳过原生层出包。
+// 跳过时不含 libleaf_gate.so，叶片门禁会给出"无法运行"的提示，其余功能正常。
+val leafGateSkipNative = providers.gradleProperty("leafGateSkipNative")
+    .map { it.toBoolean() }.orElse(false)
+
 android {
     namespace = "com.wkylnj.plantdoctor"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
+
+    if (!leafGateSkipNative.get()) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+    }
 
     defaultConfig {
+        ndk {
+            abiFilters += leafVlmAbi.orNull?.let { listOf(it) } ?: listOf("arm64-v8a", "x86_64")
+        }
+        if (!leafGateSkipNative.get()) {
+            externalNativeBuild {
+                cmake {
+                    targets += "leaf_gate"
+                    arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
+                    leafVlmSourceDir.orNull?.let {
+                        arguments += "-DFETCHCONTENT_SOURCE_DIR_LLAMA_CPP=${file(it).invariantSeparatorsPath}"
+                    }
+                }
+            }
+        }
         applicationId = "com.wkylnj.plantdoctor"
         minSdk = 26
         targetSdk = 35

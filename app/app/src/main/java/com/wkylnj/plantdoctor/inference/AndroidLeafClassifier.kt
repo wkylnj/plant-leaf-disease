@@ -43,33 +43,41 @@ class AndroidLeafClassifier(context: Context) : Closeable {
         withContext(Dispatchers.IO) { loadLocked(); Unit }
     }
 
-    suspend fun predict(uri: Uri?): LeafPrediction = mutex.withLock {
+    /** Classifier-only entry for the existing ONNX benchmark. The app uses [predictGated]. */
+    suspend fun predict(uri: Uri?): LeafPrediction =
+        (predictGated(uri) { LeafGateDecision.Leaf } as LeafGatedResult.Accepted).prediction
+
+    internal suspend fun predictGated(
+        uri: Uri?,
+        gate: suspend (Bitmap) -> LeafGateDecision,
+    ): LeafGatedResult<LeafPrediction> = mutex.withLock {
         withContext(Dispatchers.Default) {
-            val loaded = loadLocked()
-            coroutineContext.ensureActive()
-            val start = System.nanoTime()
             val activeContext = coroutineContext
+            val start = System.nanoTime()
             val bitmap = decode(uri) { activeContext.ensureActive() }
-            val tensorValues = try {
-                val pixels = IntArray(bitmap.width * bitmap.height)
-                bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                LeafPreprocessor.tensor(pixels, bitmap.width, bitmap.height) { activeContext.ensureActive() }
-            } finally { bitmap.recycle() }
-            coroutineContext.ensureActive()
-            var inferenceNanos = 0L
-            val logits = OnnxTensor.createTensor(OrtEnvironment.getEnvironment(),
-                FloatBuffer.wrap(tensorValues), longArrayOf(1, 3, 224, 224)).use { input ->
-                val nativeStart = System.nanoTime()
-                loaded.run(mapOf(inputName to input)).use { output ->
-                    inferenceNanos = System.nanoTime() - nativeStart
-                    val rows = output[0].value as? Array<*> ?: error("模型输出类型不正确")
-                    (rows.singleOrNull() as? FloatArray)?.copyOf() ?: error("模型输出形状不正确")
+            try {
+                classifyAfterLeafGate(checkLeaf = { gate(bitmap) }) {
+                    activeContext.ensureActive()
+                    val loaded = loadLocked()
+                    val pixels = IntArray(bitmap.width * bitmap.height)
+                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                    val tensorValues = LeafPreprocessor.tensor(pixels, bitmap.width, bitmap.height) { activeContext.ensureActive() }
+                    activeContext.ensureActive()
+                    var inferenceNanos = 0L
+                    val logits = OnnxTensor.createTensor(OrtEnvironment.getEnvironment(),
+                        FloatBuffer.wrap(tensorValues), longArrayOf(1, 3, 224, 224)).use { input ->
+                        val nativeStart = System.nanoTime()
+                        loaded.run(mapOf(inputName to input)).use { output ->
+                            inferenceNanos = System.nanoTime() - nativeStart
+                            val rows = output[0].value as? Array<*> ?: error("模型输出类型不正确")
+                            (rows.singleOrNull() as? FloatArray)?.copyOf() ?: error("模型输出形状不正确")
+                        }
+                    }
+                    activeContext.ensureActive()
+                    LeafPrediction(LeafModelContract.topThree(logits, labels), inferenceNanos / 1_000_000,
+                        (System.nanoTime() - start) / 1_000_000)
                 }
-            }
-            val inferenceMs = inferenceNanos / 1_000_000
-            coroutineContext.ensureActive()
-            LeafPrediction(LeafModelContract.topThree(logits, labels), inferenceMs,
-                (System.nanoTime() - start) / 1_000_000)
+            } finally { bitmap.recycle() }
         }
     }
 

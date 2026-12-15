@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -53,12 +55,14 @@ fun PreviewResultScreen(
     onFeedback: (String) -> Unit,
     onRetake: () -> Unit,
     onHelp: (PreviewHelpTopic) -> Unit,
+    isSpeaking: Boolean,
+    onStopSpeaking: () -> Unit,
 ) {
     val p = PreviewTokens.Palette
     val s = PreviewTokens.Space
 
-    LeafScaffold {
-        PageEnter {
+    LeafScaffold(scrollable = false) {
+        PageEnter(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Column(verticalArrangement = Arrangement.spacedBy(s.card)) {
                 BackHeader("识别结果", onBack, "在本机运行，照片不上传", trailing = {
                     if (outcome !is DemoOutcome.Processing) {
@@ -74,9 +78,14 @@ fun PreviewResultScreen(
                             CircularProgressIndicator(color = p.brand)
                             Spacer(Modifier.size(s.inner))
                             Text("正在本机识别…", style = PreviewTokens.Type.subtitle)
-                            Text("解码、缩放与推理都在本机完成，不会上传照片。",
+                            Text("先检查照片中是否有叶片，再识别病害。照片不会上传。",
                                 style = PreviewTokens.Type.caption, color = p.inkSoft, textAlign = TextAlign.Center)
                         }
+                    }
+
+                    DemoOutcome.NonLeaf -> GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        EmptyState(Icons.Filled.Info, "未识别到叶片", "这张照片未进行病害识别，也没有保存到历史。请换一张以植物叶片为主体的照片。")
+                        LeafButton("返回预览换图", onChangeScenario, modifier = Modifier.fillMaxWidth())
                     }
 
                     is DemoOutcome.RecognitionFailed -> GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -117,6 +126,10 @@ fun PreviewResultScreen(
                     }
                 }
             }
+        }
+        if (isSpeaking) {
+            Spacer(Modifier.size(s.sm))
+            LeafButton("停止朗读", onStopSpeaking, style = LeafButtonStyle.SECONDARY, modifier = Modifier.fillMaxWidth())
         }
     }
 }

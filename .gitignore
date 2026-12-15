@@ -37,6 +37,7 @@ app/build/
 app/app/build/
 app/.kotlin/
 app/.cxx/
+app/app/.cxx/
 app/local.properties
 *.apk
 *.aab
@@ -71,6 +72,9 @@ docs/周报/*.pdf
 # ACL 修复的备份，与项目无关
 _acl-recovery/
 *.log
+# 根目录的一次性校验脚本与截图（验证后删除，不入库）
+/_*.js
+/_shots/
 
 # Grad-CAM per-sample overlays (grid.png is tracked, individual overlays are not)
 **/gradcam/overlay_*.png

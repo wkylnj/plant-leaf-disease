@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,9 +26,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -37,6 +42,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -49,6 +57,7 @@ fun PreviewApp() {
     val records by vm.records.collectAsStateWithLifecycle()
     val photoSource by vm.photoSource.collectAsStateWithLifecycle()
     val modelState by vm.modelState.collectAsStateWithLifecycle()
+    val gateState by vm.gateState.collectAsStateWithLifecycle()
     val outcome by vm.outcome.collectAsStateWithLifecycle()
     val permissionHelp by vm.permissionHelp.collectAsStateWithLifecycle()
     val hint by vm.hint.collectAsStateWithLifecycle()
@@ -62,6 +71,25 @@ fun PreviewApp() {
     val feedbackId by vm.feedbackRecordId.collectAsStateWithLifecycle()
     val feedbackSaving by vm.feedbackSaving.collectAsStateWithLifecycle()
     val feedbackError by vm.feedbackError.collectAsStateWithLifecycle()
+    val pendingCameraUri by vm.pendingCameraUri.collectAsStateWithLifecycle()
+    val assist by vm.assist.collectAsStateWithLifecycle()
+    val appearance by vm.appearance.collectAsStateWithLifecycle()
+    var externalInputPending by rememberSaveable { mutableStateOf(false) }
+
+    val assistRuntime = remember(context.applicationContext) { PreviewAssistRuntime(context.applicationContext) }
+    val activity = remember(context) { context.findActivity() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val hasChineseSpeech by assistRuntime.hasChineseSpeech.collectAsStateWithLifecycle()
+    val isSpeaking by assistRuntime.isSpeaking.collectAsStateWithLifecycle()
+    val assistAvailability = AssistAvailability(assistRuntime.hasAccelerometer, hasChineseSpeech)
+
+    // 默认关闭播报；进入设置或已选择开启时才初始化系统语音引擎。
+    if (nav.current == PreviewRoute.Settings || assist.speakResult) {
+        LaunchedEffect(assistRuntime) { assistRuntime.detectChineseSpeech() }
+    }
+    DisposableEffect(assistRuntime) {
+        onDispose { assistRuntime.release() }
+    }
 
     val tabStateHolder = rememberSaveableStateHolder()
     val tabBarHeight = previewTabBarHeight()
@@ -72,35 +100,98 @@ fun PreviewApp() {
 
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         vm.onCameraResult(ok, vm.pendingCameraUri.value)
+        externalInputPending = false
     }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         vm.onGalleryResult(uri)
+        externalInputPending = false
+    }
+    val gateFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        externalInputPending = false
+        if (uris.isNotEmpty()) vm.installGateModels(uris)
+    }
+    val launchGatePicker: () -> Unit = pickGate@{
+        if (externalInputPending || vm.pendingCameraUri.value != null) return@pickGate
+        externalInputPending = true
+        try {
+            gateFileLauncher.launch(arrayOf("*/*"))
+        } catch (_: RuntimeException) {
+            vm.reportCaptureError("无法打开系统文件选择器，请检查设备的文件应用。")
+            externalInputPending = false
+        }
     }
     val launchCamera: () -> Unit = {
         try {
             cameraLauncher.launch(vm.prepareCameraUri())
         } catch (_: RuntimeException) {
             vm.reportCaptureError("无法打开系统相机，请从相册选择照片。")
+            externalInputPending = false
         }
     }
-    val launchGallery: () -> Unit = {
+    val launchGallery: () -> Unit = pickGallery@{
+        if (externalInputPending || vm.pendingCameraUri.value != null) return@pickGallery
+        externalInputPending = true
         try {
             galleryLauncher.launch("image/*")
         } catch (_: RuntimeException) {
             vm.reportCaptureError("无法打开相册，请拍照或使用示例叶片。")
+            externalInputPending = false
         }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchCamera() else vm.showPermissionHelp()
+        if (granted) launchCamera() else {
+            vm.showPermissionHelp()
+            externalInputPending = false
+        }
     }
 
-    val onPickCamera: () -> Unit = {
+    val onPickCamera: () -> Unit = pickCamera@{
+        if (externalInputPending || vm.pendingCameraUri.value != null) return@pickCamera
+        externalInputPending = true
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         if (granted) launchCamera()
         else try {
             permissionLauncher.launch(Manifest.permission.CAMERA)
         } catch (_: RuntimeException) {
             vm.showPermissionHelp()
+            externalInputPending = false
+        }
+    }
+
+    // 离开识别根页、进入后台或打开相机/相册/弹窗时都不监听（NFR-18）。
+    val latestPickCamera by rememberUpdatedState(onPickCamera)
+    val shakeArmed = isShakeCaptureArmed(
+        assist, nav, outcome,
+        launchBlocked = externalInputPending || pendingCameraUri != null || permissionHelp || hint != null || feedbackId != null,
+    )
+    if (shakeArmed && assistRuntime.hasAccelerometer) {
+        LifecycleResumeEffect(assistRuntime, activity) {
+            assistRuntime.startShakeListen(armed = {
+                lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && activity?.hasWindowFocus() == true &&
+                    !externalInputPending && vm.shakeCaptureArmed
+            }) {
+                assistRuntime.confirmHaptic()
+                latestPickCamera()
+            }
+            onPauseOrDispose { assistRuntime.stopShakeListen() }
+        }
+    }
+
+    // 只管理自己的预览/结果窗口；外部系统相机的常亮策略不受应用控制。
+    if (nav.current == PreviewRoute.Preview || nav.current == PreviewRoute.Result) {
+        val window = activity?.window
+        LifecycleResumeEffect(window) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            onPauseOrDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        }
+    }
+
+    val speechResult = (outcome as? DemoOutcome.Ready)?.result
+    if (nav.current == PreviewRoute.Result && feedbackId == null && hint == null && !permissionHelp &&
+        assist.speakResult && hasChineseSpeech == true && speechResult != null) {
+        LifecycleResumeEffect(assistRuntime, speechResult.id) {
+            if (vm.claimAutoSpeech(speechResult.id)) assistRuntime.speak(speechResult)
+            onPauseOrDispose { assistRuntime.stopSpeaking() }
         }
     }
 
@@ -112,8 +203,9 @@ fun PreviewApp() {
         }
     }
 
-    XdLeafTheme {
+    XdLeafTheme(mode = appearance) {
         val motionEnabled = LocalPreviewMotionEnabled.current
+        CompositionLocalProvider(LocalPreviewLargeTouch provides assist.largeTouch) {
         Box(Modifier.fillMaxSize()) {
             when (val route = nav.current) {
                 PreviewRoute.Home -> tabStateHolder.SaveableStateProvider("tab-recognize") {
@@ -172,6 +264,13 @@ fun PreviewApp() {
                         onOpenHelp = { vm.openHelp(PreviewHelpTopic.STORAGE) },
                         onOpenSupport = vm::openSupport,
                         onOpenAbout = vm::openAbout,
+                        assist = assist,
+                        assistAvailability = assistAvailability,
+                        onShakeChange = vm::setShakeToCapture,
+                        onSpeakChange = vm::setSpeakResult,
+                        onLargeTouchChange = vm::setLargeTouch,
+                        appearance = appearance,
+                        onAppearanceChange = vm::setAppearance,
                         bottomInset = tabBarHeight,
                     )
                 }
@@ -179,6 +278,8 @@ fun PreviewApp() {
                 PreviewRoute.Preview -> PreviewCaptureScreen(
                     photoSource = photoSource,
                     modelState = modelState,
+                    gateState = gateState,
+                    onImportGate = launchGatePicker,
                     hint = hint,
                     onBack = { vm.back() },
                     onCamera = onPickCamera,
@@ -203,6 +304,8 @@ fun PreviewApp() {
                     onFeedback = { id -> vm.openFeedback(id) },
                     onRetake = { vm.returnToPreview(); onPickCamera() },
                     onHelp = vm::openHelp,
+                    isSpeaking = isSpeaking,
+                    onStopSpeaking = assistRuntime::stopSpeaking,
                 )
 
                 is PreviewRoute.Detail -> PreviewDetailScreen(
@@ -295,6 +398,7 @@ fun PreviewApp() {
                     }) { Text("从相册选择") }
                 },
             )
+        }
         }
     }
 }

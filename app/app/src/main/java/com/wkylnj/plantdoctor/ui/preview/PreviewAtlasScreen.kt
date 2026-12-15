@@ -162,7 +162,8 @@ private fun AtlasClassRow(cropName: String, label: String, onClick: () -> Unit, 
     Column {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "查看$cropName", onClick = onClick)
-                .heightIn(min = PreviewTokens.Layout.preferenceRow).padding(vertical = s.sm),
+                .heightIn(min = if (LocalPreviewLargeTouch.current) PreviewTokens.Layout.preferenceRowLarge else PreviewTokens.Layout.preferenceRow)
+                .padding(vertical = s.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
