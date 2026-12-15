@@ -1,384 +1,960 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-mode="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f6f2">
+  <meta name="theme-color" content="#fafafa">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>叶片医生</title>
   <style>
+    /* ============================================================
+     * 1. Design Tokens（单一数据源，业务样式一律引用变量）
+     *    经典黑白主题：亮色用软阴影表达层级，暗色用 1px 描边。
+     * ============================================================ */
     :root {
       color-scheme: light;
-      --paper: #f4f6f2;
-      --surface: #ffffff;
-      --ink: #19231d;
-      --muted: #5b665f;
-      --line: #dbe2dc;
-      --green: #246b4a;
-      --green-dark: #174a35;
-      --green-soft: #e6efe8;
-      --ochre: #9a5818;
-      --ochre-soft: #fff1dc;
-      --red: #9b3838;
-      --red-soft: #f9e9e7;
-      --radius: 8px;
-      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --xd-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+      /* 颜色 */
+      --xd-brand: #3b3b3b;
+      --xd-brand-soft: #f0f0f0;
+      --xd-on-brand: #ffffff;
+      --xd-bg: #fafafa;
+      --xd-surface: #ffffff;
+      --xd-surface-elevated: #ffffff;
+      --xd-border: #ebebeb;
+      --xd-divider: #f1f1f1;
+      --xd-text-primary: #0a0a0a;
+      --xd-text-secondary: #6b6b6b;
+      --xd-text-tertiary: #a0a0a0;
+      --xd-success: #10b981;
+      --xd-warning: #f59e0b;
+      --xd-danger: #ef4444;
+
+      /* 圆角 */
+      --xd-radius-xs: 8px;
+      --xd-radius-sm: 12px;
+      --xd-radius-md: 16px;
+      --xd-radius-lg: 20px;
+      --xd-radius-xl: 24px;
+      --xd-radius-xxl: 32px;
+      --xd-radius-pill: 999px;
+
+      /* 间距 */
+      --xd-s1: 4px;
+      --xd-s2: 8px;
+      --xd-s3: 12px;
+      --xd-s4: 16px;
+      --xd-s5: 20px;
+      --xd-s6: 24px;
+      --xd-s7: 32px;
+      --xd-s8: 48px;
+      --xd-page-h: 20px;
+      --xd-card-inner: 20px;
+      --xd-card-gap: 16px;
+      --xd-section-gap: 28px;
+
+      /* 字号 / 行高 */
+      --xd-display: 600 32px/38px var(--xd-font);
+      --xd-title1: 700 28px/34px var(--xd-font);
+      --xd-title1-compact: 700 24px/30px var(--xd-font);
+      --xd-title2: 600 22px/28px var(--xd-font);
+      --xd-title3: 600 18px/24px var(--xd-font);
+      --xd-body: 400 15px/22px var(--xd-font);
+      --xd-body-emph: 500 15px/22px var(--xd-font);
+      --xd-caption: 400 13px/18px var(--xd-font);
+      --xd-micro: 500 11px/14px var(--xd-font);
+
+      /* 阴影：仅亮色使用；暗色在下方归零，改用描边 */
+      --xd-elev-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.05);
+      --xd-elev-md: 0 2px 6px rgba(0, 0, 0, 0.06), 0 6px 16px rgba(0, 0, 0, 0.07);
+      --xd-elev-lg: 0 8px 32px rgba(0, 0, 0, 0.12);
+
+      /* 动效 */
+      --xd-dur-fast: 120ms;
+      --xd-dur-base: 220ms;
+      --xd-dur-slow: 420ms;
+      --xd-dur-hero: 600ms;
+      --xd-ease-out: cubic-bezier(0, 0, 0.2, 1);
+      --xd-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+      --xd-content-max: 1080px;
     }
-    * { box-sizing: border-box; }
-    html { min-height: 100%; background: var(--paper); }
+
+    [data-mode="dark"] {
+      color-scheme: dark;
+      --xd-brand: #d4d4d4;
+      --xd-brand-soft: #262626;
+      --xd-on-brand: #0a0a0a;
+      --xd-bg: #0a0a0a;
+      --xd-surface: #171717;
+      --xd-surface-elevated: #212121;
+      --xd-border: #2e2e2e;
+      --xd-divider: #1f1f1f;
+      --xd-text-primary: #f5f5f5;
+      --xd-text-secondary: #9a9a9a;
+      --xd-text-tertiary: #636363;
+      --xd-success: #4ccb7a;
+      --xd-warning: #f4b84a;
+      --xd-danger: #ff6b6b;
+      --xd-elev-sm: none;
+      --xd-elev-md: none;
+      --xd-elev-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    /* ============================================================
+     * 2. 基础层
+     * ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html { min-height: 100%; background: var(--xd-bg); }
     body {
       margin: 0;
       min-height: 100vh;
-      color: var(--ink);
-      background: var(--paper);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--xd-bg);
+      color: var(--xd-text-primary);
+      font: var(--xd-body);
       -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
     }
-    button, input { font: inherit; }
+    button, input { font: inherit; color: inherit; }
     button { -webkit-tap-highlight-color: transparent; }
-    .app-shell { max-width: 1120px; min-height: 100vh; margin: 0 auto; padding: 0 24px calc(24px + var(--safe-bottom)); }
-    .topbar {
-      display: flex; align-items: center; justify-content: space-between; gap: 20px;
-      min-height: 82px; border-bottom: 1px solid var(--line);
+    h1, h2, h3, h4, p, dl, dd { margin: 0; }
+    :focus-visible { outline: 2px solid var(--xd-brand); outline-offset: 2px; }
+
+    .xd-icon { display: block; flex: none; }
+    .xd-spacer { flex: 1; min-width: 0; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
     }
-    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+    /* ============================================================
+     * 3. 页面骨架：顶部悬浮胶囊 TabBar + 内容区
+     * ============================================================ */
+    .xd-tabbar {
+      position: sticky;
+      top: var(--xd-s3);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: var(--xd-s4);
+      max-width: calc(var(--xd-content-max) - var(--xd-s8));
+      min-height: 64px;
+      margin: var(--xd-s3) auto 0;
+      padding: 0 var(--xd-s5);
+      border: 1px solid transparent;
+      border-radius: var(--xd-radius-pill);
+      background: var(--xd-surface-elevated);
+      box-shadow: var(--xd-elev-md);
+    }
+    [data-mode="dark"] .xd-tabbar { border-color: var(--xd-border); box-shadow: none; }
+
+    .brand { display: flex; align-items: center; gap: var(--xd-s3); min-width: 0; flex: none; }
     .brand-mark {
-      display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px;
-      border-radius: 10px; background: var(--green); color: #fff; font-size: 20px; font-weight: 700;
+      display: grid; place-items: center;
+      width: 32px; height: 32px; flex: none;
+      border-radius: var(--xd-radius-sm);
+      background: var(--xd-brand-soft);
+      color: var(--xd-brand);
     }
-    .brand-name { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; color: var(--green-dark); }
-    .brand-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
-    .topbar-right { display: flex; align-items: center; gap: 14px; }
-    .connection { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; white-space: nowrap; }
-    .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: #89938d; }
-    .connection.online { color: var(--green-dark); }
-    .connection.online .connection-dot { background: #2e8b5e; }
-    .connection.offline .connection-dot { background: #ba5a4a; }
-    .nav {
-      display: flex; gap: 4px; margin: 20px 0 0; padding: 4px;
-      background: #e9ede9; border-radius: 8px; width: fit-content;
+    .brand-name { font: var(--xd-body-emph); font-weight: 600; white-space: nowrap; }
+
+    .tabs { display: flex; align-items: center; gap: var(--xd-s1); min-width: 0; }
+    .tab {
+      min-height: 40px;
+      padding: var(--xd-s2) var(--xd-s3);
+      border: 0;
+      border-radius: var(--xd-radius-pill);
+      background: transparent;
+      color: var(--xd-text-secondary);
+      font: var(--xd-body-emph);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color var(--xd-dur-fast), background var(--xd-dur-fast);
     }
-    .nav button {
-      min-width: 84px; min-height: 40px; padding: 0 15px; border: 0; border-radius: 6px;
-      color: var(--muted); background: transparent; font-size: 14px; font-weight: 600; cursor: pointer;
+    .tab:hover { color: var(--xd-text-primary); }
+    .tab[aria-current="page"] { background: var(--xd-brand-soft); color: var(--xd-brand); }
+
+    .tabbar-right { margin-left: auto; display: flex; align-items: center; gap: var(--xd-s2); flex: none; }
+    .icon-btn {
+      display: grid; place-items: center;
+      width: 40px; height: 40px; flex: none;
+      border: 0;
+      border-radius: var(--xd-radius-pill);
+      background: transparent;
+      color: var(--xd-text-secondary);
+      cursor: pointer;
+      transition: transform var(--xd-dur-fast) var(--xd-ease-out), background var(--xd-dur-fast), color var(--xd-dur-fast);
     }
-    .nav button[aria-current="page"] { background: var(--surface); color: var(--green-dark); box-shadow: 0 1px 2px #14251a12; }
-    .service-row {
-      display: flex; align-items: center; gap: 10px; margin: 18px 0 28px;
+    .icon-btn:hover { background: var(--xd-brand-soft); color: var(--xd-brand); }
+    .icon-btn:active { transform: scale(0.96); }
+
+    .conn {
+      display: inline-flex; align-items: center; gap: var(--xd-s2);
+      max-width: 240px;
+      min-height: 40px;
+      padding: 0 var(--xd-s3);
+      border: 1px solid var(--xd-border);
+      border-radius: var(--xd-radius-pill);
+      background: transparent;
+      color: var(--xd-text-secondary);
+      font: var(--xd-caption);
+      cursor: pointer;
+      transition: transform var(--xd-dur-fast) var(--xd-ease-out), border-color var(--xd-dur-fast);
     }
-    .service-label { color: var(--muted); font-size: 13px; white-space: nowrap; }
-    .service-input {
-      min-width: 0; width: min(100%, 420px); height: 42px; padding: 0 12px;
-      border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 14px;
+    .conn:active { transform: scale(0.96); }
+    .conn:hover { border-color: var(--xd-brand); }
+    .conn-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--xd-text-tertiary); }
+    .conn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .conn.is-online { color: var(--xd-text-primary); }
+    .conn.is-online .conn-dot { background: var(--xd-success); }
+    .conn.is-offline .conn-dot { background: var(--xd-danger); }
+
+    .xd-page-content {
+      max-width: var(--xd-content-max);
+      margin: 0 auto;
+      padding: 0 var(--xd-page-h) calc(var(--xd-s8) + env(safe-area-inset-bottom, 0px));
     }
-    .service-input:focus, input:focus { outline: 2px solid #246b4a36; outline-offset: 1px; }
-    .button {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      min-height: 46px; padding: 0 17px; border: 1px solid transparent; border-radius: 7px;
-      color: #fff; background: var(--green); font-size: 15px; font-weight: 650; cursor: pointer;
-      transition: background .15s ease, transform .15s ease;
-    }
-    .button:hover { background: #1d5c3f; }
-    .button:active { transform: translateY(1px); }
-    .button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
-    .button.secondary { color: var(--green-dark); border-color: #aabdaf; background: var(--surface); }
-    .button.secondary:hover { background: var(--green-soft); }
-    .button.quiet { min-height: 40px; padding: 0 12px; color: var(--green-dark); background: transparent; border-color: var(--line); }
-    .button.danger { color: var(--red); border-color: #e5b9b4; background: var(--surface); }
-    .button.small { min-height: 38px; padding: 0 12px; font-size: 14px; }
-    .icon { display: inline-block; min-width: 18px; font-size: 18px; line-height: 1; text-align: center; }
-    .notice {
-      display: none; margin: -10px 0 20px; padding: 12px 14px; border-radius: 6px;
-      color: var(--red); background: var(--red-soft); font-size: 14px; line-height: 1.45;
-    }
-    .notice.visible { display: block; }
-    .notice.success { color: var(--green-dark); background: var(--green-soft); }
+
     .page { display: none; }
-    .page.active { display: block; }
-    .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin: 0 0 22px; }
-    .eyebrow { margin: 0 0 7px; color: var(--green); font-size: 12px; letter-spacing: .04em; font-weight: 700; }
-    h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 720; }
-    h2 { margin: 0; font-size: 19px; line-height: 1.3; font-weight: 680; }
-    h3 { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 650; }
-    .subheading { margin: 7px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-    .recognize-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); align-items: start; gap: 34px; }
-    .photo-zone {
-      position: relative; display: grid; place-items: center; min-height: 310px; overflow: hidden;
-      border: 1px dashed #a8b8ab; border-radius: 8px; background: #edf1ec;
+    .page.active { display: block; animation: xd-fade-up var(--xd-dur-base) var(--xd-ease-out) both; }
+
+    .xd-hero {
+      display: flex; align-items: flex-end; gap: var(--xd-s4);
+      padding: var(--xd-s7) 0 var(--xd-s5);
+      animation: xd-fade-up var(--xd-dur-hero) var(--xd-ease-out) both;
     }
-    .photo-zone.has-image { border-style: solid; background: #e3e9e2; }
-    .photo-placeholder { display: grid; justify-items: center; gap: 9px; padding: 24px; text-align: center; }
-    .photo-glyph { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; color: var(--green-dark); background: #dce8de; font-size: 24px; }
-    .photo-placeholder strong { font-size: 16px; }
-    .photo-placeholder span { color: var(--muted); font-size: 13px; line-height: 1.4; }
-    .photo-preview { display: none; width: 100%; max-height: 520px; object-fit: contain; }
-    .photo-zone.has-image .photo-preview { display: block; }
-    .photo-zone.has-image .photo-placeholder { display: none; }
-    .photo-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
-    .file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
-    .privacy-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-    .result-column { min-width: 0; }
-    .empty-result { min-height: 195px; padding: 18px 0; border-top: 1px solid var(--line); }
-    .empty-result p { max-width: 330px; margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
-    .result-loading { display: none; align-items: center; gap: 11px; min-height: 100px; color: var(--green-dark); font-size: 15px; }
-    .result-loading.visible { display: flex; }
-    .spinner { width: 22px; height: 22px; border: 2px solid #bdd1c1; border-top-color: var(--green); border-radius: 50%; animation: spin .8s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .result-content { display: none; padding-top: 16px; border-top: 1px solid var(--line); }
-    .result-content.visible { display: block; }
-    .confidence-warning { display: none; margin-bottom: 13px; padding: 11px 12px; border-radius: 6px; color: var(--ochre); background: var(--ochre-soft); font-size: 14px; line-height: 1.45; }
-    .confidence-warning.visible { display: block; }
-    .result-kicker { margin: 0 0 7px; color: var(--muted); font-size: 13px; }
-    .result-name { margin: 0; color: var(--green-dark); font-size: 27px; line-height: 1.25; font-weight: 730; overflow-wrap: anywhere; }
-    .confidence-line { display: flex; align-items: center; gap: 11px; margin: 16px 0 7px; }
-    .confidence-track { height: 8px; flex: 1; overflow: hidden; border-radius: 5px; background: #dfe7e0; }
-    .confidence-fill { height: 100%; width: 0; border-radius: inherit; background: var(--green); transition: width .3s ease; }
-    .confidence-value { min-width: 44px; color: var(--ink); text-align: right; font-size: 16px; font-weight: 700; }
-    .microcopy { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-    .candidate-heading { margin: 24px 0 10px; font-size: 16px; font-weight: 680; }
-    .candidate-list { border-top: 1px solid var(--line); }
+    .xd-hero-title { font: var(--xd-title1); }
+    .xd-hero-subtitle { margin-top: var(--xd-s1); font: var(--xd-body); color: var(--xd-text-secondary); max-width: 62ch; }
+    .xd-hero-actions { margin-left: auto; display: flex; gap: var(--xd-s2); flex: none; }
+
+    .footer {
+      padding: var(--xd-s7) 0 var(--xd-s2);
+      font: var(--xd-caption);
+      color: var(--xd-text-tertiary);
+      text-align: center;
+    }
+
+    /* ============================================================
+     * 4. 卡片（亮色软阴影 / 暗色描边，二选一）
+     * ============================================================ */
+    .card {
+      padding: var(--xd-card-inner);
+      border: 1px solid transparent;
+      border-radius: var(--xd-radius-xl);
+      background: var(--xd-surface);
+      box-shadow: var(--xd-elev-sm);
+    }
+    [data-mode="dark"] .card { border-color: var(--xd-border); box-shadow: none; }
+    .card--clickable { cursor: pointer; transition: transform var(--xd-dur-fast) var(--xd-ease-out); }
+    .card--clickable:active { transform: scale(0.98); }
+    .card-title-row { display: flex; align-items: center; gap: var(--xd-s2); margin-bottom: var(--xd-s3); }
+    .card-title { font: var(--xd-body-emph); font-weight: 600; }
+
+    /* ============================================================
+     * 5. 按钮 / 胶囊 / 图标槽
+     * ============================================================ */
+    .xd-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: var(--xd-s2);
+      min-height: 48px;
+      padding: var(--xd-s3) var(--xd-s5);
+      border: 1px solid transparent;
+      border-radius: var(--xd-radius-md);
+      font: var(--xd-body-emph);
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      user-select: none;
+      transition: transform var(--xd-dur-fast) var(--xd-ease-out), opacity var(--xd-dur-fast);
+    }
+    .xd-btn:active { transform: scale(0.97); }
+    .xd-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .xd-btn--full { width: 100%; }
+    .xd-btn--primary { background: var(--xd-brand-soft); color: var(--xd-brand); }
+    .xd-btn--primary:hover { filter: brightness(0.97); }
+    .xd-btn--secondary { background: var(--xd-surface); color: var(--xd-text-primary); border-color: var(--xd-border); }
+    .xd-btn--secondary:hover { border-color: var(--xd-brand); }
+    .xd-btn--ghost {
+      min-height: 40px;
+      padding: var(--xd-s2) var(--xd-s3);
+      border-radius: var(--xd-radius-sm);
+      background: transparent;
+      color: var(--xd-brand);
+      border-color: var(--xd-border);
+      font-size: 13px;
+    }
+    .xd-btn--ghost:active { transform: scale(0.96); }
+    .xd-btn--danger { color: var(--xd-danger); border-color: color-mix(in srgb, var(--xd-danger) 34%, transparent); }
+
+    .xd-pill {
+      display: inline-flex; align-items: center; gap: var(--xd-s1);
+      padding: var(--xd-s1) var(--xd-s3);
+      border-radius: var(--xd-radius-pill);
+      font: var(--xd-micro);
+      white-space: nowrap;
+    }
+    .xd-pill--success { background: color-mix(in srgb, var(--xd-success) 12%, transparent); color: var(--xd-success); }
+    .xd-pill--warning { background: color-mix(in srgb, var(--xd-warning) 14%, transparent); color: var(--xd-warning); }
+    .xd-pill--danger { background: color-mix(in srgb, var(--xd-danger) 12%, transparent); color: var(--xd-danger); }
+    .xd-pill--brand { background: color-mix(in srgb, var(--xd-brand) 12%, transparent); color: var(--xd-brand); }
+    .xd-pill--plain { background: color-mix(in srgb, var(--xd-text-secondary) 10%, transparent); color: var(--xd-text-secondary); }
+
+    .icon-slot {
+      display: grid; place-items: center;
+      width: 36px; height: 36px; flex: none;
+      border-radius: var(--xd-radius-xs);
+      background: color-mix(in srgb, var(--xd-brand) 14%, transparent);
+      color: var(--xd-brand);
+    }
+    .icon-slot--warning { background: color-mix(in srgb, var(--xd-warning) 14%, transparent); color: var(--xd-warning); }
+
+    /* ============================================================
+     * 6. 输入控件（胶囊形，同表单同形）
+     * ============================================================ */
+    .xd-input {
+      flex: 1; min-width: 0;
+      height: 48px;
+      padding: 0 var(--xd-s5);
+      border: 1px solid var(--xd-border);
+      border-radius: var(--xd-radius-pill);
+      background: var(--xd-surface);
+      color: var(--xd-text-primary);
+      font: var(--xd-body);
+      transition: border-color var(--xd-dur-fast);
+    }
+    .xd-input::placeholder { color: var(--xd-text-tertiary); }
+    .xd-input:focus { outline: none; border-color: var(--xd-brand); }
+
+    .xd-seg {
+      display: inline-flex;
+      padding: var(--xd-s1);
+      border: 1px solid var(--xd-border);
+      border-radius: var(--xd-radius-pill);
+      background: var(--xd-surface-elevated);
+    }
+    .xd-seg button {
+      min-height: 36px;
+      padding: var(--xd-s2) var(--xd-s3);
+      border: 0;
+      border-radius: var(--xd-radius-pill);
+      background: transparent;
+      color: var(--xd-text-tertiary);
+      font: var(--xd-body-emph);
+      cursor: pointer;
+      transition: background var(--xd-dur-fast), color var(--xd-dur-fast);
+    }
+    .xd-seg button.is-active { background: var(--xd-brand-soft); color: var(--xd-brand); }
+
+    /* ============================================================
+     * 7. 识别页
+     * ============================================================ */
+    .recognize-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+      align-items: start;
+      gap: var(--xd-section-gap);
+    }
+
+    .dropzone {
+      display: grid; place-items: center;
+      min-height: 300px;
+      padding: var(--xd-s5);
+      border: 1.5px dashed var(--xd-border);
+      border-radius: var(--xd-radius-lg);
+      background: var(--xd-bg);
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color var(--xd-dur-fast), background var(--xd-dur-fast);
+    }
+    .dropzone:hover, .dropzone:focus-visible { border-color: var(--xd-brand); }
+    .dropzone.is-dragover { border-color: var(--xd-brand); background: var(--xd-brand-soft); }
+    .dropzone.has-image { padding: 0; border-style: solid; }
+    .dropzone-placeholder { display: grid; justify-items: center; gap: var(--xd-s2); text-align: center; }
+    .dropzone-placeholder strong { font: var(--xd-body-emph); font-weight: 600; }
+    .dropzone-placeholder .dropzone-hint { font: var(--xd-caption); color: var(--xd-text-secondary); }
+    .dropzone-preview { display: none; width: 100%; max-height: 520px; object-fit: contain; }
+    .dropzone.has-image .dropzone-preview { display: block; }
+    .dropzone.has-image .dropzone-placeholder { display: none; }
+
+    .empty-icon {
+      display: grid; place-items: center;
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background: var(--xd-brand-soft);
+      color: var(--xd-brand);
+    }
+
+    .photo-actions { display: flex; flex-wrap: wrap; gap: var(--xd-s2); margin-top: var(--xd-s4); }
+    .file-input {
+      position: absolute; width: 1px; height: 1px; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap;
+    }
+    .microcopy { margin-top: var(--xd-s3); font: var(--xd-caption); color: var(--xd-text-secondary); }
+
+    .result-empty { display: grid; gap: var(--xd-s4); }
+    .result-empty p { font: var(--xd-body); color: var(--xd-text-secondary); }
+    .result-loading { display: grid; gap: var(--xd-s3); }
+    .shimmer-stack { display: grid; gap: var(--xd-s2); }
+    .shimmer-line { height: var(--xd-s4); }
+    .result-content { display: grid; gap: var(--xd-s3); }
+
+    .inline-warning {
+      display: flex; align-items: flex-start; gap: var(--xd-s2);
+      padding: var(--xd-s3);
+      border-radius: var(--xd-radius-md);
+      background: color-mix(in srgb, var(--xd-warning) 14%, transparent);
+      color: var(--xd-warning);
+      font: var(--xd-caption);
+      line-height: 1.5;
+    }
+    .result-kicker { font: var(--xd-caption); color: var(--xd-text-secondary); }
+    .result-name { font: var(--xd-title1); overflow-wrap: anywhere; }
+    .confidence-line { display: flex; align-items: center; gap: var(--xd-s3); }
+    .confidence-track {
+      flex: 1; min-width: 0; height: var(--xd-s2);
+      border-radius: var(--xd-radius-pill);
+      background: color-mix(in srgb, var(--xd-text-secondary) 14%, transparent);
+      overflow: hidden;
+    }
+    .confidence-fill {
+      display: block; height: 100%;
+      border-radius: inherit;
+      background: var(--xd-brand);
+      transition: width var(--xd-dur-slow) var(--xd-ease-out);
+    }
+    .confidence-value {
+      min-width: 44px;
+      font: var(--xd-body-emph);
+      font-weight: 600;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .candidate-heading { margin-top: var(--xd-s4); font: var(--xd-body-emph); font-weight: 600; }
+    .candidate-list { display: grid; }
     .candidate {
-      display: grid; grid-template-columns: minmax(0, 1fr) 1fr 42px; align-items: center; gap: 10px;
-      min-height: 45px; border-bottom: 1px solid var(--line); font-size: 14px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(60px, 1fr) 44px;
+      align-items: center;
+      gap: var(--xd-s3);
+      min-height: 44px;
+      border-bottom: 1px solid var(--xd-divider);
+      font: var(--xd-caption);
     }
+    .candidate:last-child { border-bottom: 0; }
     .candidate-name { overflow-wrap: anywhere; }
-    .candidate-track { height: 5px; overflow: hidden; border-radius: 3px; background: #e2e8e2; }
-    .candidate-track span { display: block; height: 100%; border-radius: inherit; background: #73947c; }
-    .candidate-prob { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-    .result-meta { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
-    .feedback-actions { display: flex; gap: 9px; margin-top: 17px; }
-    .feedback-actions .button { flex: 1; }
-    .feedback-flow { display: none; margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--line); }
-    .feedback-flow.visible { display: block; }
-    .feedback-flow p { margin: 0 0 11px; font-weight: 650; }
-    .choice-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; max-height: 250px; overflow: auto; overscroll-behavior: contain; }
-    .choice-list.diseases { grid-template-columns: 1fr; }
-    .choice { min-height: 44px; padding: 8px 10px; border: 1px solid #bdcabe; border-radius: 6px; background: #fff; color: var(--ink); font-size: 14px; cursor: pointer; text-align: left; }
-    .choice:hover { border-color: var(--green); background: var(--green-soft); }
-    .flow-back { margin: -5px 0 10px; padding: 6px 0; border: 0; color: var(--green); background: transparent; font-size: 13px; cursor: pointer; }
-    .disclaimer { margin: 30px 0 0; padding: 15px 0 5px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.55; }
-    .page-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-    .history-list { border-top: 1px solid var(--line); }
-    .history-row {
-      display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 13px; align-items: center;
-      min-height: 86px; padding: 11px 4px; border-bottom: 1px solid var(--line); cursor: pointer;
+    .candidate-track {
+      height: 5px;
+      border-radius: var(--xd-radius-pill);
+      background: color-mix(in srgb, var(--xd-text-secondary) 14%, transparent);
+      overflow: hidden;
     }
-    .history-row:hover { background: #edf2ed; }
-    .history-thumb { width: 62px; height: 62px; object-fit: cover; border-radius: 6px; background: #e1e8e1; }
-    .history-fallback { display: grid; place-items: center; color: var(--green); font-size: 21px; }
-    .history-title { margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
-    .history-meta { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
-    .history-prob { color: var(--green-dark); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .empty-state { padding: 54px 16px; text-align: center; }
-    .empty-state strong { display: block; margin-bottom: 8px; font-size: 18px; }
-    .empty-state p { margin: 0 0 17px; color: var(--muted); font-size: 14px; }
-    .pager { display: flex; justify-content: center; gap: 10px; padding: 16px 0; }
-    .detail-view { display: none; margin: 18px 0 28px; padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-    .detail-view.visible { display: block; }
-    .detail-image { display: block; max-width: 100%; max-height: 360px; margin: 0 auto 18px; object-fit: contain; border-radius: 6px; background: #e6ece6; }
-    .detail-values { display: grid; grid-template-columns: 110px minmax(0,1fr); gap: 9px 14px; margin: 18px 0; font-size: 14px; }
-    .detail-values dt { color: var(--muted); }
-    .detail-values dd { margin: 0; overflow-wrap: anywhere; }
-    .about-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 34px; }
-    .about-section { padding: 17px 0; border-top: 1px solid var(--line); }
-    .about-section h2 { margin-bottom: 14px; }
-    .info-row { display: flex; justify-content: space-between; gap: 18px; padding: 9px 0; border-bottom: 1px solid #e4e9e4; font-size: 14px; }
-    .info-row:last-child { border-bottom: 0; }
-    .info-row span:first-child { color: var(--muted); }
-    .info-row span:last-child { text-align: right; overflow-wrap: anywhere; }
-    .about-warning { padding: 14px; border-left: 3px solid #b77a2a; color: #553b1c; background: var(--ochre-soft); font-size: 14px; line-height: 1.6; }
-    .about-copy { color: var(--muted); font-size: 14px; line-height: 1.65; }
-    .footer { padding: 25px 0 5px; color: #78827b; font-size: 12px; text-align: center; }
-    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .candidate-track span {
+      display: block; height: 100%;
+      border-radius: inherit;
+      background: color-mix(in srgb, var(--xd-brand) 60%, transparent);
+    }
+    .candidate-prob { text-align: right; color: var(--xd-text-secondary); font-variant-numeric: tabular-nums; }
+    .result-meta { font: var(--xd-caption); color: var(--xd-text-tertiary); }
+
+    .feedback-actions { display: flex; gap: var(--xd-s2); margin-top: var(--xd-s2); }
+    .feedback-actions .xd-btn { flex: 1; }
+    .feedback-flow {
+      display: grid; gap: var(--xd-s3);
+      margin-top: var(--xd-s3);
+      padding-top: var(--xd-s4);
+      border-top: 1px solid var(--xd-divider);
+    }
+    .feedback-flow p { font: var(--xd-body-emph); font-weight: 600; }
+    .flow-back {
+      justify-self: start;
+      display: inline-flex; align-items: center; gap: var(--xd-s1);
+      min-height: 40px;
+      padding: 0 var(--xd-s2);
+      border: 0;
+      border-radius: var(--xd-radius-sm);
+      background: transparent;
+      color: var(--xd-brand);
+      font: var(--xd-caption);
+      cursor: pointer;
+    }
+    .choice-list {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--xd-s2);
+      max-height: 260px;
+      padding: 2px;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    .choice-list.diseases { grid-template-columns: minmax(0, 1fr); }
+    .choice {
+      min-height: 44px;
+      padding: var(--xd-s2) var(--xd-s3);
+      border: 1px solid var(--xd-border);
+      border-radius: var(--xd-radius-md);
+      background: var(--xd-surface);
+      color: var(--xd-text-primary);
+      font: var(--xd-body);
+      text-align: left;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+      transition: transform var(--xd-dur-fast) var(--xd-ease-out), border-color var(--xd-dur-fast), background var(--xd-dur-fast);
+    }
+    .choice:hover { border-color: var(--xd-brand); background: var(--xd-brand-soft); }
+    .choice:active { transform: scale(0.97); }
+
+    .disclaimer {
+      margin-top: var(--xd-section-gap);
+      padding-top: var(--xd-s4);
+      border-top: 1px solid var(--xd-divider);
+      font: var(--xd-caption);
+      line-height: 1.6;
+      color: var(--xd-text-secondary);
+    }
+
+    /* ============================================================
+     * 8. 记录页
+     * ============================================================ */
+    .history-list { display: grid; gap: var(--xd-card-gap); }
+    .history-row {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--xd-s3);
+    }
+    .history-row--skeleton { cursor: default; }
+    .history-thumb {
+      width: 64px; height: 64px;
+      object-fit: cover;
+      border-radius: var(--xd-radius-md);
+      background: var(--xd-bg);
+    }
+    .shimmer-thumb { width: 64px; height: 64px; border-radius: var(--xd-radius-md); }
+    .history-main { display: grid; gap: var(--xd-s1); min-width: 0; }
+    .history-title { font: var(--xd-body-emph); font-weight: 600; overflow-wrap: anywhere; }
+    .history-meta { font: var(--xd-caption); color: var(--xd-text-secondary); }
+    .history-side { display: inline-flex; align-items: center; gap: var(--xd-s2); }
+    .history-prob { font: var(--xd-body-emph); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .history-chevron { display: grid; color: var(--xd-text-tertiary); }
+
+    .pager { display: flex; align-items: center; justify-content: center; gap: var(--xd-s3); padding-top: var(--xd-s5); }
+    .pager-info { font: var(--xd-caption); color: var(--xd-text-secondary); font-variant-numeric: tabular-nums; }
+
+    .detail-view { display: grid; gap: var(--xd-s3); margin-bottom: var(--xd-card-gap); }
+    .detail-image {
+      display: block;
+      max-width: 100%; max-height: 360px;
+      margin: 0 auto;
+      object-fit: contain;
+      border-radius: var(--xd-radius-lg);
+      background: var(--xd-bg);
+    }
+    .detail-title { font: var(--xd-title2); overflow-wrap: anywhere; }
+    .detail-values {
+      display: grid;
+      grid-template-columns: 96px minmax(0, 1fr);
+      gap: var(--xd-s2) var(--xd-s4);
+      font: var(--xd-body);
+    }
+    .detail-values dt { color: var(--xd-text-secondary); }
+    .detail-values dd { overflow-wrap: anywhere; }
+
+    /* ============================================================
+     * 9. 关于页
+     * ============================================================ */
+    .about-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: var(--xd-card-gap);
+    }
+    .info-rows { display: grid; }
+    .info-row {
+      display: flex; justify-content: space-between; gap: var(--xd-s4);
+      padding: var(--xd-s3) 0;
+      border-bottom: 1px solid var(--xd-divider);
+      font: var(--xd-body);
+    }
+    .info-row:first-child { padding-top: 0; }
+    .info-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .info-row span:first-child { flex: none; color: var(--xd-text-secondary); }
+    .info-row span:last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .about-copy { font: var(--xd-body); line-height: 1.65; color: var(--xd-text-secondary); }
+
+    /* ============================================================
+     * 10. 空态 / 骨架屏 / 对话框 / Toast
+     * ============================================================ */
+    .xd-empty {
+      display: grid; justify-items: center; gap: var(--xd-s3);
+      padding: var(--xd-s7) var(--xd-s5);
+      text-align: center;
+    }
+    .empty-title { font: var(--xd-title3); }
+    .empty-sub { font: var(--xd-body); color: var(--xd-text-secondary); max-width: 360px; }
+
+    .xd-shimmer {
+      border-radius: var(--xd-radius-sm);
+      background: linear-gradient(90deg, var(--xd-bg) 25%, var(--xd-surface) 50%, var(--xd-bg) 75%);
+      background-size: 600px 100%;
+      animation: xd-shimmer 1.2s var(--xd-ease-standard) infinite;
+    }
+
+    .xd-dialog {
+      width: min(92vw, 460px);
+      max-width: 100%;
+      padding: var(--xd-card-inner);
+      border: 1px solid transparent;
+      border-radius: var(--xd-radius-xl);
+      background: var(--xd-surface);
+      color: var(--xd-text-primary);
+      box-shadow: var(--xd-elev-lg);
+    }
+    [data-mode="dark"] .xd-dialog { border-color: var(--xd-border); }
+    .xd-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+    .dialog-head { display: flex; align-items: center; gap: var(--xd-s3); margin-bottom: var(--xd-s4); }
+    .dialog-title { font: var(--xd-title3); }
+    .dialog-head .icon-btn { margin-left: auto; }
+    .dialog-body { display: grid; gap: var(--xd-s5); }
+    .field { display: grid; gap: var(--xd-s2); }
+    .field-label { font: var(--xd-caption); color: var(--xd-text-secondary); }
+    .field-row { display: flex; align-items: center; gap: var(--xd-s2); }
+    .dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--xd-s3); }
+
+    .xd-toast {
+      position: fixed;
+      top: 88px; left: 50%;
+      z-index: 1000;
+      display: inline-flex; align-items: center; gap: var(--xd-s2);
+      max-width: min(92vw, 520px);
+      padding: var(--xd-s3) var(--xd-s5);
+      border-radius: var(--xd-radius-pill);
+      background: var(--xd-text-primary);
+      color: var(--xd-surface);
+      font: var(--xd-body-emph);
+      box-shadow: var(--xd-elev-lg);
+      transform: translateX(-50%);
+      animation: xd-fade-down var(--xd-dur-base) var(--xd-ease-out);
+    }
+    .xd-toast span { overflow-wrap: anywhere; }
+
+    /* ============================================================
+     * 11. 动效（清单之外不加）
+     * ============================================================ */
+    @keyframes xd-fade-in { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes xd-fade-up {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes xd-fade-down {
+      from { opacity: 0; transform: translate(-50%, -100%); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    @keyframes xd-shimmer { from { background-position: -300px 0; } to { background-position: 300px 0; } }
+
+    /* ============================================================
+     * 12. 响应式
+     * ============================================================ */
+    @media (max-width: 900px) {
+      .recognize-grid { grid-template-columns: minmax(0, 1fr); gap: var(--xd-card-gap); }
+      .about-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (min-width: 768px) {
+      .xd-page-content { padding-left: var(--xd-s6); padding-right: var(--xd-s6); }
+    }
     @media (max-width: 760px) {
-      .app-shell { padding: 0 17px calc(18px + var(--safe-bottom)); }
-      .topbar { min-height: 70px; }
-      .brand-mark { width: 36px; height: 36px; flex-basis: 36px; }
-      .brand-name { font-size: 18px; }
-      .brand-subtitle { display: none; }
-      .connection { font-size: 12px; }
-      .topbar-right { gap: 8px; }
-      .nav { display: grid; grid-template-columns: repeat(3,1fr); width: 100%; margin: 13px 0 0; }
-      .nav button { min-width: 0; padding: 0 8px; }
-      .service-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 7px; margin: 14px 0 23px; }
-      .service-label { font-size: 12px; }
-      .service-input { width: 100%; height: 40px; padding: 0 9px; font-size: 13px; }
-      .service-row .button { min-height: 40px; padding: 0 10px; font-size: 13px; }
-      .page-heading { margin-bottom: 17px; }
-      h1 { font-size: 25px; }
-      .recognize-grid { grid-template-columns: 1fr; gap: 24px; }
-      .photo-zone { min-height: 225px; max-height: 46vh; }
-      .photo-preview { max-height: 46vh; }
-      .photo-actions .button { flex: 1 1 145px; }
-      .result-column { width: 100%; }
-      .empty-result { min-height: auto; padding: 14px 0 2px; }
-      .result-content { padding-top: 13px; }
-      .result-name { font-size: 25px; }
-      .disclaimer { margin-top: 24px; font-size: 12px; }
-      .about-grid { grid-template-columns: 1fr; gap: 0; }
-      .history-row { grid-template-columns: 54px minmax(0,1fr) auto; gap: 10px; min-height: 76px; }
-      .history-thumb { width: 54px; height: 54px; }
-      .history-title { font-size: 14px; }
-      .history-meta { font-size: 11px; }
+      .xd-tabbar {
+        top: var(--xd-s2);
+        gap: var(--xd-s2);
+        min-height: 56px;
+        margin: var(--xd-s2) var(--xd-s3) 0;
+        padding: 0 var(--xd-s3);
+      }
+      .brand-name { display: none; }
+      .conn { width: 40px; padding: 0; justify-content: center; }
+      .conn-text { display: none; }
+      .xd-hero { flex-wrap: wrap; padding: var(--xd-s6) 0 var(--xd-s4); }
+      .xd-hero-title { font: var(--xd-title1-compact); }
+      .dropzone { min-height: 220px; }
+      .dropzone-preview { max-height: 46vh; }
+      .photo-actions .xd-btn { flex: 1 1 140px; }
+      .choice-list { grid-template-columns: minmax(0, 1fr); }
+      .history-row { grid-template-columns: 52px minmax(0, 1fr) auto; }
+      .history-thumb, .shimmer-thumb { width: 52px; height: 52px; }
       .detail-image { max-height: 42vh; }
+      .xd-toast { top: 76px; }
     }
     @media (max-width: 390px) {
-      .app-shell { padding-left: 13px; padding-right: 13px; }
-      .service-row { grid-template-columns: 1fr auto; }
-      .service-label { grid-column: 1 / -1; }
-      .service-input { grid-column: 1; }
-      .service-row .button { grid-column: 2; grid-row: 2; }
+      .xd-page-content { padding-left: var(--xd-s4); padding-right: var(--xd-s4); }
       .feedback-actions { flex-direction: column; }
-      .history-row { grid-template-columns: 48px minmax(0,1fr) auto; gap: 8px; }
-      .history-thumb { width: 48px; height: 48px; }
+      .field-row { flex-direction: column; align-items: stretch; }
+      .detail-values { grid-template-columns: 80px minmax(0, 1fr); }
     }
-    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+    @media (max-width: 360px) {
+      .brand { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
+  <script>
+    /* 在首帧之前确定明暗模式，避免闪白。默认跟随系统，用户手动选择后锁定。 */
+    (function () {
+      var KEY = "plantdoctor.web.theme";
+      var saved = null;
+      try { saved = localStorage.getItem(KEY); } catch (e) { saved = null; }
+      var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+      var manual = saved === "light" || saved === "dark";
+      document.documentElement.dataset.mode = manual ? saved : (media && media.matches ? "dark" : "light");
+    })();
+  </script>
 </head>
-<body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">叶</div>
-        <div>
-          <p class="brand-name">叶片医生</p>
-          <p class="brand-subtitle">植物叶片病害辅助识别</p>
-        </div>
-      </div>
-      <div id="connection" class="connection" role="status" aria-live="polite">
-        <span class="connection-dot"></span><span id="connectionText">正在连接</span>
-      </div>
-    </header>
-
-    <nav class="nav" aria-label="主导航">
-      <button type="button" data-page="recognize" aria-current="page">识别</button>
-      <button type="button" data-page="history">记录</button>
-      <button type="button" data-page="about">关于</button>
-    </nav>
-
-    <div class="service-row">
-      <label class="service-label" for="apiBase">后端地址</label>
-      <input id="apiBase" class="service-input" type="url" inputmode="url" autocomplete="url" spellcheck="false" aria-label="后端服务地址">
-      <button id="connectButton" class="button quiet" type="button">连接</button>
+<body class="xd-page">
+  <nav class="xd-tabbar" aria-label="主导航">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg class="xd-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+      </span>
+      <span class="brand-name">叶片医生</span>
     </div>
+    <div class="tabs">
+      <button type="button" class="tab" data-page="recognize" aria-current="page">识别</button>
+      <button type="button" class="tab" data-page="history">记录</button>
+      <button type="button" class="tab" data-page="about">关于</button>
+    </div>
+    <div class="tabbar-right">
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="切换明暗主题"></button>
+      <button id="connectionButton" class="conn" type="button" aria-haspopup="dialog" aria-label="服务连接：正在连接">
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span id="connectionText" class="conn-text">正在连接</span>
+      </button>
+    </div>
+  </nav>
 
-    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+  <main class="xd-page-content">
+    <!-- 识别 -->
+    <section id="page-recognize" class="page active" aria-labelledby="recognizeTitle">
+      <header class="xd-hero">
+        <div>
+          <h1 id="recognizeTitle" class="xd-hero-title">识别叶片</h1>
+          <p class="xd-hero-subtitle">选择一张清晰的叶片照片，模型会给出最可能的类别和另外两个候选。</p>
+        </div>
+      </header>
 
-    <main>
-      <section id="page-recognize" class="page active" aria-labelledby="recognizeTitle">
-        <div class="page-heading">
-          <div>
-            <p class="eyebrow">图像识别</p>
-            <h1 id="recognizeTitle">识别叶片</h1>
-            <p class="subheading">选择一张清晰的叶片照片</p>
+      <div class="recognize-grid">
+        <section class="card" aria-label="上传叶片图片">
+          <div class="card-title-row">
+            <span class="card-title">叶片照片</span>
+            <span class="xd-spacer"></span>
+            <span id="photoState" class="xd-pill xd-pill--plain">未选择</span>
           </div>
-          <a id="apiDocs" class="button quiet small" href="#" target="_blank" rel="noreferrer">API 文档</a>
-        </div>
-
-        <div class="recognize-grid">
-          <section aria-label="上传叶片图片">
-            <div id="photoZone" class="photo-zone">
-              <div class="photo-placeholder">
-                <div class="photo-glyph" aria-hidden="true">＋</div>
-                <strong>选择叶片照片</strong>
-                <span>支持 JPEG 或 PNG，最大 8 MB</span>
-              </div>
-              <img id="photoPreview" class="photo-preview" alt="待识别的叶片照片">
+          <div id="photoZone" class="dropzone" role="button" tabindex="0" aria-label="选择叶片照片">
+            <div class="dropzone-placeholder">
+              <span class="empty-icon" aria-hidden="true">
+                <svg class="xd-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              </span>
+              <strong>选择叶片照片</strong>
+              <span class="dropzone-hint">支持 JPEG 或 PNG，最大 8 MB</span>
             </div>
-            <div class="photo-actions">
-              <label class="button" for="cameraInput"><span class="icon" aria-hidden="true">◉</span>拍照</label>
-              <label class="button secondary" for="galleryInput"><span class="icon" aria-hidden="true">▧</span>从相册选择</label>
-              <input id="cameraInput" class="file-input" type="file" accept="image/*" capture="environment">
-              <input id="galleryInput" class="file-input" type="file" accept="image/*">
-              <button id="clearPhoto" class="button quiet" type="button" hidden>移除照片</button>
-            </div>
-            <p class="privacy-note">照片仅上传用于本次识别，页面会在本机保存历史缩略图。</p>
-          </section>
-
-          <section class="result-column" aria-label="识别结果">
-            <div id="emptyResult" class="empty-result">
-              <h2>识别结果</h2>
-              <p>选择照片后开始识别。系统会给出最可能的类别和另外两个候选结果。</p>
-              <button id="recognizeButton" class="button" type="button" disabled>开始识别</button>
-            </div>
-            <div id="loadingResult" class="result-loading" aria-live="polite">
-              <span class="spinner" aria-hidden="true"></span><span>正在识别…</span>
-            </div>
-            <article id="resultContent" class="result-content" aria-live="polite"></article>
-          </section>
-        </div>
-
-        <p class="disclaimer">识别结果仅供参考，不能替代专业植保诊断。模型主要基于实验室图像训练，真实田间照片的表现可能下降；用药请遵医嘱或咨询农技员。</p>
-      </section>
-
-      <section id="page-history" class="page" aria-labelledby="historyTitle">
-        <div class="page-toolbar">
-          <div>
-            <p class="eyebrow">本设备</p>
-            <h1 id="historyTitle">识别记录</h1>
-            <p id="historyCount" class="subheading">—</p>
+            <img id="photoPreview" class="dropzone-preview" alt="待识别的叶片照片">
           </div>
           <div class="photo-actions">
-            <button id="refreshHistory" class="button quiet small" type="button"><span class="icon" aria-hidden="true">↻</span>刷新</button>
-            <button id="clearHistory" class="button danger small" type="button" hidden>清空</button>
+            <label class="xd-btn xd-btn--primary" for="cameraInput">
+              <svg class="xd-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+              <span>拍照</span>
+            </label>
+            <label class="xd-btn xd-btn--secondary" for="galleryInput">
+              <svg class="xd-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              <span>从相册选择</span>
+            </label>
+            <button id="clearPhoto" class="xd-btn xd-btn--ghost" type="button" hidden>
+              <svg class="xd-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              <span>移除照片</span>
+            </button>
+            <input id="cameraInput" class="file-input" type="file" accept="image/*" capture="environment">
+            <input id="galleryInput" class="file-input" type="file" accept="image/*">
           </div>
-        </div>
-        <div id="detailView" class="detail-view"></div>
-        <div id="historyList" class="history-list"></div>
-        <div id="historyPager" class="pager" hidden>
-          <button id="prevPage" class="button quiet small" type="button">上一页</button>
-          <button id="nextPage" class="button quiet small" type="button">下一页</button>
-        </div>
-      </section>
+          <p class="microcopy">照片仅上传用于本次识别，页面会在本机保存历史缩略图。</p>
+        </section>
 
-      <section id="page-about" class="page" aria-labelledby="aboutTitle">
-        <div class="page-heading">
-          <div>
-            <p class="eyebrow">应用信息</p>
-            <h1 id="aboutTitle">关于叶片医生</h1>
-            <p class="subheading">版本 0.1.0</p>
+        <section class="card" aria-label="识别结果">
+          <div class="card-title-row">
+            <span class="card-title">识别结果</span>
+            <span class="xd-spacer"></span>
+            <span id="resultState" class="xd-pill xd-pill--plain">待识别</span>
           </div>
-          <button id="refreshAbout" class="button quiet small" type="button">刷新信息</button>
+          <div id="emptyResult" class="result-empty">
+            <p>选择照片后开始识别。系统会给出最可能的类别和另外两个候选结果。</p>
+            <button id="recognizeButton" class="xd-btn xd-btn--primary xd-btn--full" type="button" disabled>
+              <svg class="xd-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+              <span>开始识别</span>
+            </button>
+          </div>
+          <div id="loadingResult" class="result-loading" aria-live="polite" hidden>
+            <div class="shimmer-stack" aria-hidden="true">
+              <span class="xd-shimmer shimmer-line" style="width: 38%"></span>
+              <span class="xd-shimmer shimmer-line" style="width: 72%"></span>
+              <span class="xd-shimmer shimmer-line" style="width: 54%"></span>
+            </div>
+            <p class="microcopy">正在识别…</p>
+          </div>
+          <article id="resultContent" class="result-content" aria-live="polite" hidden></article>
+        </section>
+      </div>
+
+      <p class="disclaimer">识别结果仅供参考，不能替代专业植保诊断。模型主要基于实验室图像训练，真实田间照片的表现可能下降；用药请遵医嘱或咨询农技员。</p>
+    </section>
+
+    <!-- 记录 -->
+    <section id="page-history" class="page" aria-labelledby="historyTitle">
+      <header class="xd-hero">
+        <div>
+          <h1 id="historyTitle" class="xd-hero-title">识别记录</h1>
+          <p id="historyCount" class="xd-hero-subtitle">正在读取记录</p>
         </div>
-        <div class="about-grid">
-          <div>
-            <section class="about-section">
-              <h2>当前服务</h2>
-              <div id="modelInfo">
-                <div class="info-row"><span>连接状态</span><span>读取中</span></div>
-              </div>
-            </section>
-            <section class="about-section">
-              <h2>数据与隐私</h2>
-              <p class="about-copy">照片在本次识别后保存在当前设备的浏览器存储中，用于显示本机历史记录。清空记录会删除本机保存的图片，并删除该设备对应的服务端识别记录。</p>
-            </section>
-          </div>
-          <div>
-            <section class="about-section">
-              <h2>项目统计</h2>
-              <div id="statsInfo">
-                <div class="info-row"><span>统计数据</span><span>读取中</span></div>
-              </div>
-            </section>
-            <section class="about-section">
-              <h2>重要说明</h2>
-              <div class="about-warning">模型主要在 PlantVillage 实验室图像上训练。自然光照、背景和拍摄角度会影响识别效果。结果是辅助初筛信息，不是诊断结论，也不能用于直接决定用药。</div>
-            </section>
-          </div>
+        <div class="xd-hero-actions">
+          <button id="refreshHistory" class="xd-btn xd-btn--ghost" type="button">
+            <svg class="xd-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+            <span>刷新</span>
+          </button>
+          <button id="clearHistory" class="xd-btn xd-btn--ghost xd-btn--danger" type="button" hidden>
+            <svg class="xd-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+            <span>清空</span>
+          </button>
         </div>
-      </section>
-    </main>
+      </header>
+
+      <div id="detailView" class="card detail-view" hidden></div>
+      <div id="historyList" class="history-list"></div>
+      <div id="historyPager" class="pager" hidden>
+        <button id="prevPage" class="xd-btn xd-btn--ghost" type="button">
+          <svg class="xd-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          <span>上一页</span>
+        </button>
+        <span id="pagerInfo" class="pager-info"></span>
+        <button id="nextPage" class="xd-btn xd-btn--ghost" type="button">
+          <span>下一页</span>
+          <svg class="xd-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- 关于 -->
+    <section id="page-about" class="page" aria-labelledby="aboutTitle">
+      <header class="xd-hero">
+        <div>
+          <h1 id="aboutTitle" class="xd-hero-title">关于叶片医生</h1>
+          <p class="xd-hero-subtitle">版本 0.1.0</p>
+        </div>
+        <div class="xd-hero-actions">
+          <button id="refreshAbout" class="xd-btn xd-btn--ghost" type="button">
+            <svg class="xd-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+            <span>刷新信息</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="about-grid">
+        <section class="card">
+          <div class="card-title-row">
+            <span class="icon-slot" aria-hidden="true">
+              <svg class="xd-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+            </span>
+            <span class="card-title">当前服务</span>
+          </div>
+          <div id="modelInfo" class="info-rows"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title-row">
+            <span class="icon-slot" aria-hidden="true">
+              <svg class="xd-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+            </span>
+            <span class="card-title">项目统计</span>
+          </div>
+          <div id="statsInfo" class="info-rows"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title-row">
+            <span class="icon-slot" aria-hidden="true">
+              <svg class="xd-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+            </span>
+            <span class="card-title">数据与隐私</span>
+          </div>
+          <p class="about-copy">照片在本次识别后保存在当前设备的浏览器存储中，用于显示本机历史记录。清空记录会删除本机保存的图片，并删除该设备对应的服务端识别记录。</p>
+        </section>
+
+        <section class="card">
+          <div class="card-title-row">
+            <span class="icon-slot icon-slot--warning" aria-hidden="true">
+              <svg class="xd-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            </span>
+            <span class="card-title">重要说明</span>
+          </div>
+          <p class="about-copy">模型主要在 PlantVillage 实验室图像上训练。自然光照、背景和拍摄角度会影响识别效果。结果是辅助初筛信息，不是诊断结论，也不能用于直接决定用药。</p>
+        </section>
+      </div>
+    </section>
+
     <footer class="footer">叶片医生 · 植物叶片病害辅助初筛</footer>
-  </div>
+  </main>
+
+  <dialog id="settingsDialog" class="xd-dialog" aria-labelledby="settingsTitle">
+    <div class="dialog-head">
+      <h2 id="settingsTitle" class="dialog-title">服务与外观</h2>
+      <button id="closeSettings" class="icon-btn" type="button" aria-label="关闭">
+        <svg class="xd-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="field">
+        <label class="field-label" for="apiBase">后端地址</label>
+        <div class="field-row">
+          <input id="apiBase" class="xd-input" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="http://127.0.0.1:8000">
+          <button id="connectButton" class="xd-btn xd-btn--primary" type="button">连接</button>
+        </div>
+        <p class="microcopy">填写以 http:// 或 https:// 开头的服务地址，回车或点「连接」生效。</p>
+      </div>
+      <div class="field">
+        <span class="field-label" id="themeLabel">外观</span>
+        <div class="xd-seg" role="group" aria-labelledby="themeLabel">
+          <button type="button" data-theme="system">跟随系统</button>
+          <button type="button" data-theme="light">浅色</button>
+          <button type="button" data-theme="dark">深色</button>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <a id="apiDocs" class="xd-btn xd-btn--ghost" href="#" target="_blank" rel="noreferrer">
+          <svg class="xd-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+          <span>API 文档</span>
+        </a>
+        <span id="dialogStatus" class="microcopy"></span>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="xd-toast" role="status" aria-live="polite" hidden></div>
 
   <script>
     (() => {
+      "use strict";
       const $ = (id) => document.getElementById(id);
+      const root = document.documentElement;
+
       const STORAGE_API = "plantdoctor.web.apiBase";
       const STORAGE_DEVICE = "plantdoctor.web.deviceId";
+      const STORAGE_THEME = "plantdoctor.web.theme";
       const PAGE_SIZE = 50;
       const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+      const THEME_COLORS = { light: "#fafafa", dark: "#0a0a0a" };
+
       let selectedFile = null;
       let selectedUrl = null;
       let currentPrediction = null;
@@ -387,7 +963,72 @@
       let historyOffset = 0;
       let classes = [];
       let currentFeedbackStage = "start";
+      let historyUrls = [];
+      let detailUrl = null;
+      let toastTimer = 0;
 
+      /* ---------- 图标（内联 SVG 线性图标，1.5–2px 描边，与文字同色） ---------- */
+      const ICONS = {
+        alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+        check: '<path d="M20 6 9 17l-5-5"/>',
+        checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+        chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+        chevronRight: '<path d="m9 18 6-6-6-6"/>',
+        history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+        imageOff: '<path d="m2 2 20 20"/><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"/><path d="M13.9 13.9a2 2 0 1 1-2.83-2.83"/><path d="M3.59 3.59A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.41-.59"/><path d="M21 15V5a2 2 0 0 0-2-2H9"/>',
+        info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+        moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+        sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+      };
+      function icon(name, size = 18) {
+        return `<svg class="xd-icon" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+      }
+
+      /* ---------- 外观：跟随系统 + 手动锁定 ---------- */
+      const media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+      function savedTheme() {
+        try {
+          const value = localStorage.getItem(STORAGE_THEME);
+          return value === "light" || value === "dark" ? value : null;
+        } catch (_) { return null; }
+      }
+      function resolveTheme() {
+        return savedTheme() || (media && media.matches ? "dark" : "light");
+      }
+      function applyTheme() {
+        const mode = resolveTheme();
+        const manual = savedTheme();
+        root.dataset.mode = mode;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", THEME_COLORS[mode]);
+        $("themeToggle").innerHTML = icon(mode === "dark" ? "sun" : "moon", 20);
+        $("themeToggle").setAttribute("aria-label", mode === "dark" ? "切换到浅色主题" : "切换到深色主题");
+        document.querySelectorAll("[data-theme]").forEach((button) => {
+          const value = button.dataset.theme;
+          const active = value === "system" ? !manual : manual === value;
+          button.classList.toggle("is-active", active);
+          button.setAttribute("aria-pressed", String(active));
+        });
+      }
+      function setTheme(value) {
+        try {
+          if (value === "system") localStorage.removeItem(STORAGE_THEME);
+          else localStorage.setItem(STORAGE_THEME, value);
+        } catch (_) { /* 无痕模式下忽略 */ }
+        applyTheme();
+      }
+      $("themeToggle").addEventListener("click", () => setTheme(resolveTheme() === "dark" ? "light" : "dark"));
+      document.querySelectorAll("[data-theme]").forEach((button) => {
+        button.addEventListener("click", () => setTheme(button.dataset.theme));
+      });
+      if (media) {
+        const onSystemChange = () => { if (!savedTheme()) applyTheme(); };
+        if (media.addEventListener) media.addEventListener("change", onSystemChange);
+        else if (media.addListener) media.addListener(onSystemChange);
+      }
+      applyTheme();
+
+      /* ---------- 设备标识与后端地址 ---------- */
       function randomId() {
         if (window.crypto && crypto.getRandomValues) {
           const bytes = new Uint8Array(16);
@@ -396,12 +1037,16 @@
         }
         return `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`;
       }
-      let deviceId = localStorage.getItem(STORAGE_DEVICE);
+      let deviceId = null;
+      try { deviceId = localStorage.getItem(STORAGE_DEVICE); } catch (_) { deviceId = null; }
       if (!deviceId || deviceId.length < 16) {
         deviceId = randomId();
-        localStorage.setItem(STORAGE_DEVICE, deviceId);
+        try { localStorage.setItem(STORAGE_DEVICE, deviceId); } catch (_) { /* 忽略 */ }
       }
 
+      function normalizeBase(value) {
+        return String(value || "").trim().replace(/\/+$/, "");
+      }
       function defaultApiBase() {
         if (location.protocol === "http:" || location.protocol === "https:") {
           if (location.port && location.port !== "8000") return `${location.protocol}//${location.hostname}:8000`;
@@ -409,49 +1054,86 @@
         }
         return "http://127.0.0.1:8000";
       }
-      const savedBase = localStorage.getItem(STORAGE_API);
-      $("apiBase").value = savedBase || defaultApiBase();
-      $("apiDocs").href = `${normalizeBase($("apiBase").value)}/docs`;
+      let savedBase = null;
+      try { savedBase = localStorage.getItem(STORAGE_API); } catch (_) { savedBase = null; }
+      let apiBase = normalizeBase(savedBase) || defaultApiBase();
+      $("apiBase").value = apiBase;
+      $("apiDocs").href = `${apiBase}/docs`;
+      function apiUrl(path) { return `${apiBase}${path}`; }
 
-      function normalizeBase(value) {
-        return String(value || "").trim().replace(/\/+$/, "");
+      /* ---------- 通用小工具 ---------- */
+      function formatDate(value) {
+        if (!value) return "时间未知";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value).replace("T", " ").slice(0, 16);
+        return new Intl.DateTimeFormat("zh-CN", {
+          month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
+        }).format(date);
       }
-      function apiUrl(path) { return `${normalizeBase($("apiBase").value)}${path}`; }
-      function setConnection(online, text) {
-        const node = $("connection");
-        node.classList.toggle("online", Boolean(online));
-        node.classList.toggle("offline", online === false);
+      function percent(value) { return `${Math.round((Number(value) || 0) * 100)}%`; }
+      function clampPercent(value) { return Math.max(0, Math.min(100, (Number(value) || 0) * 100)); }
+
+      function button(className, text, iconName) {
+        const element = document.createElement("button");
+        element.type = "button";
+        element.className = className;
+        if (iconName) element.innerHTML = icon(iconName);
+        const label = document.createElement("span");
+        label.textContent = text;
+        element.append(label);
+        return element;
+      }
+      function backButton(text, onClick) {
+        const element = button("flow-back", text, "chevronLeft");
+        element.querySelector("svg").setAttribute("width", "16");
+        element.querySelector("svg").setAttribute("height", "16");
+        element.addEventListener("click", onClick);
+        return element;
+      }
+      function setTone(element, text, tone) {
+        element.textContent = text;
+        element.className = `xd-pill xd-pill--${tone}`;
+      }
+
+      function showNotice(message, kind = "info") {
+        const toast = $("toast");
+        toast.className = `xd-toast${kind === "error" ? " is-error" : kind === "success" ? " is-success" : ""}`;
+        toast.setAttribute("role", kind === "error" ? "alert" : "status");
+        toast.innerHTML = icon(kind === "error" ? "alert" : kind === "success" ? "checkCircle" : "info");
+        const text = document.createElement("span");
+        text.textContent = message;
+        toast.append(text);
+        toast.hidden = true;
+        void toast.offsetWidth;
+        toast.hidden = false;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => { toast.hidden = true; }, 5200);
+      }
+
+      function setConnection(state, text) {
+        const node = $("connectionButton");
+        node.classList.toggle("is-online", state === true);
+        node.classList.toggle("is-offline", state === false);
         $("connectionText").textContent = text;
+        node.setAttribute("aria-label", `服务连接：${text}`);
+        $("dialogStatus").textContent = text;
       }
-      function showNotice(message, success = false) {
-        const notice = $("notice");
-        notice.textContent = message;
-        notice.classList.toggle("success", success);
-        notice.classList.add("visible");
-        window.clearTimeout(showNotice.timeout);
-        showNotice.timeout = window.setTimeout(() => notice.classList.remove("visible"), 5200);
-      }
+
       async function request(path, options = {}) {
         const headers = new Headers(options.headers || {});
         headers.set("X-Device-ID", deviceId);
-        const response = await fetch(apiUrl(path), { ...options, headers });
+        let response;
+        try {
+          response = await fetch(apiUrl(path), { ...options, headers });
+        } catch (_) {
+          throw new Error("无法连接服务，请检查地址和网络。");
+        }
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.detail || `服务返回 ${response.status}`);
         return body;
       }
-      function escapeHtml(value) {
-        return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-        })[char]);
-      }
-      function formatDate(value) {
-        if (!value) return "时间未知";
-        const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? String(value).replace("T", " ").slice(0, 16) :
-          new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
-      }
-      function percent(value) { return `${Math.round((Number(value) || 0) * 100)}%`; }
 
+      /* ---------- 本机照片存储（IndexedDB） ---------- */
       const photoDb = {
         db: null,
         open() {
@@ -472,7 +1154,7 @@
               tx.oncomplete = resolve;
               tx.onerror = () => reject(tx.error);
             });
-          } catch (_) { /* History metadata remains available if local photo storage is unavailable. */ }
+          } catch (_) { /* 本机照片不可用时，历史文字仍然保留 */ }
         },
         async get(id) {
           try {
@@ -494,22 +1176,55 @@
               tx.oncomplete = resolve;
               tx.onerror = () => reject(tx.error);
             });
-          } catch (_) { /* The API history is still cleared. */ }
+          } catch (_) { /* 服务端记录仍会清空 */ }
         },
       };
 
+      /* ---------- 导航 ---------- */
+      function currentPage() {
+        const active = document.querySelector(".tab[aria-current='page']");
+        return active ? active.dataset.page : "recognize";
+      }
       function switchPage(page) {
-        document.querySelectorAll(".nav button").forEach((button) => {
-          if (button.dataset.page === page) button.setAttribute("aria-current", "page");
-          else button.removeAttribute("aria-current");
+        document.querySelectorAll(".tab").forEach((item) => {
+          if (item.dataset.page === page) item.setAttribute("aria-current", "page");
+          else item.removeAttribute("aria-current");
         });
-        document.querySelectorAll(".page").forEach((section) => section.classList.toggle("active", section.id === `page-${page}`));
+        document.querySelectorAll(".page").forEach((section) => {
+          section.classList.toggle("active", section.id === `page-${page}`);
+        });
         if (page === "history") loadHistory(0);
         if (page === "about") loadAbout();
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
-      document.querySelectorAll(".nav button").forEach((button) => button.addEventListener("click", () => switchPage(button.dataset.page)));
+      document.querySelectorAll(".tab").forEach((item) => {
+        item.addEventListener("click", () => switchPage(item.dataset.page));
+      });
 
+      /* ---------- 服务与外观对话框 ---------- */
+      const dialog = $("settingsDialog");
+      function openSettings() {
+        if (typeof dialog.showModal === "function") {
+          if (!dialog.open) dialog.showModal();
+        } else {
+          dialog.setAttribute("open", "");
+        }
+      }
+      function closeSettings() {
+        if (typeof dialog.close === "function") dialog.close();
+        else dialog.removeAttribute("open");
+      }
+      $("connectionButton").addEventListener("click", openSettings);
+      $("closeSettings").addEventListener("click", closeSettings);
+      dialog.addEventListener("click", (event) => { if (event.target === dialog) closeSettings(); });
+
+      /* ---------- 选图 ---------- */
+      function showEmptyResult() {
+        $("emptyResult").hidden = false;
+        $("loadingResult").hidden = true;
+        $("resultContent").hidden = true;
+        setTone($("resultState"), "待识别", "plain");
+      }
       function setSelectedPhoto(file) {
         if (selectedUrl) URL.revokeObjectURL(selectedUrl);
         selectedFile = file || null;
@@ -518,21 +1233,42 @@
         $("photoPreview").src = selectedUrl || "";
         $("clearPhoto").hidden = !selectedFile;
         $("recognizeButton").disabled = !selectedFile;
-        $("emptyResult").style.display = "block";
-        $("loadingResult").classList.remove("visible");
-        $("resultContent").classList.remove("visible");
+        setTone($("photoState"), selectedFile ? "已选择" : "未选择", selectedFile ? "brand" : "plain");
+        showEmptyResult();
         currentPrediction = null;
       }
-      ["cameraInput", "galleryInput"].forEach((id) => $(id).addEventListener("change", (event) => {
-        const file = event.target.files && event.target.files[0];
-        event.target.value = "";
+      function handleFile(file) {
         if (!file) return;
-        if (!file.type.startsWith("image/")) return showNotice("请选择图片文件。");
-        if (file.size > MAX_IMAGE_BYTES) return showNotice("图片超过 8 MB，请压缩后再试。");
+        if (!file.type || !file.type.startsWith("image/")) return showNotice("请选择图片文件。", "error");
+        if (file.size > MAX_IMAGE_BYTES) return showNotice("图片超过 8 MB，请压缩后再试。", "error");
         setSelectedPhoto(file);
-      }));
+      }
+      ["cameraInput", "galleryInput"].forEach((id) => {
+        $(id).addEventListener("change", (event) => {
+          const file = event.target.files && event.target.files[0];
+          event.target.value = "";
+          handleFile(file);
+        });
+      });
       $("clearPhoto").addEventListener("click", () => setSelectedPhoto(null));
+      const zone = $("photoZone");
+      zone.addEventListener("click", () => $("galleryInput").click());
+      zone.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          $("galleryInput").click();
+        }
+      });
+      zone.addEventListener("dragover", (event) => { event.preventDefault(); zone.classList.add("is-dragover"); });
+      zone.addEventListener("dragleave", () => zone.classList.remove("is-dragover"));
+      zone.addEventListener("drop", (event) => {
+        event.preventDefault();
+        zone.classList.remove("is-dragover");
+        const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+        handleFile(file);
+      });
 
+      /* ---------- 识别结果 ---------- */
       function createCandidate(item) {
         const row = document.createElement("div");
         row.className = "candidate";
@@ -542,7 +1278,7 @@
         const track = document.createElement("span");
         track.className = "candidate-track";
         const fill = document.createElement("span");
-        fill.style.width = `${Math.max(0, Math.min(100, Number(item.prob) * 100))}%`;
+        fill.style.width = `${clampPercent(item.prob)}%`;
         track.append(fill);
         const probability = document.createElement("span");
         probability.className = "candidate-prob";
@@ -550,64 +1286,87 @@
         row.append(name, track, probability);
         return row;
       }
+
       function renderPrediction(prediction, fromHistory = false) {
         const top3 = Array.isArray(prediction.top3) ? prediction.top3 : [];
         const top = top3[0];
         if (!top) throw new Error("服务没有返回识别候选");
         currentPrediction = prediction;
+        const requestId = prediction.request_id || prediction.id;
         const result = $("resultContent");
         result.replaceChildren();
-        const warning = document.createElement("div");
-        warning.className = `confidence-warning${Number(top.prob) < 0.6 ? " visible" : ""}`;
-        warning.textContent = "模型不太确定，建议换个角度再拍，或咨询农技员。";
-        result.append(warning);
+
+        if (Number(top.prob) < 0.6) {
+          const warning = document.createElement("div");
+          warning.className = "inline-warning";
+          warning.innerHTML = icon("alert");
+          const text = document.createElement("span");
+          text.textContent = "模型不太确定，建议换个角度再拍，或咨询农技员。";
+          warning.append(text);
+          result.append(warning);
+        }
+
         const kicker = document.createElement("p");
         kicker.className = "result-kicker";
         kicker.textContent = "最可能的结果";
-        const name = document.createElement("h2");
+        const name = document.createElement("h3");
         name.className = "result-name";
         name.textContent = top.label_cn || top.label || "未命名类别";
+
         const confidence = document.createElement("div");
         confidence.className = "confidence-line";
-        confidence.innerHTML = `<span class="confidence-track"><span class="confidence-fill" style="width:${Math.max(0, Math.min(100, Number(top.prob) * 100))}%"></span></span><span class="confidence-value">${escapeHtml(percent(top.prob))}</span>`;
+        const track = document.createElement("span");
+        track.className = "confidence-track";
+        const fill = document.createElement("span");
+        fill.className = "confidence-fill";
+        fill.style.width = `${clampPercent(top.prob)}%`;
+        track.append(fill);
+        const value = document.createElement("span");
+        value.className = "confidence-value";
+        value.textContent = percent(top.prob);
+        confidence.append(track, value);
+
         const note = document.createElement("p");
         note.className = "microcopy";
         note.textContent = "模型置信度不等于诊断准确率。";
-        const heading = document.createElement("h3");
+
+        const heading = document.createElement("h4");
         heading.className = "candidate-heading";
         heading.textContent = "其他可能";
         const candidates = document.createElement("div");
         candidates.className = "candidate-list";
         top3.slice(1).forEach((item) => candidates.append(createCandidate(item)));
+
         const meta = document.createElement("p");
         meta.className = "result-meta";
         meta.textContent = `模型 ${prediction.model || prediction.model_name || "—"} · 耗时 ${Math.round(Number(prediction.elapsed_ms) || 0)} ms`;
+
         result.append(kicker, name, confidence, note, heading, candidates, meta);
-        const actions = document.createElement("div");
-        actions.className = "feedback-actions";
-        const correct = document.createElement("button");
-        correct.className = "button secondary";
-        correct.type = "button";
-        correct.textContent = "结果正确";
-        correct.addEventListener("click", () => submitFeedback(prediction.request_id || prediction.id, true));
-        const wrong = document.createElement("button");
-        wrong.className = "button quiet";
-        wrong.type = "button";
-        wrong.textContent = "识别有误";
-        wrong.addEventListener("click", () => showFeedbackFlow(prediction.request_id || prediction.id));
-        actions.append(correct, wrong);
-        if (!fromHistory) result.append(actions);
-        $("emptyResult").style.display = "none";
-        $("loadingResult").classList.remove("visible");
-        result.classList.add("visible");
+
+        if (!fromHistory) {
+          const actions = document.createElement("div");
+          actions.className = "feedback-actions";
+          const correct = button("xd-btn xd-btn--secondary", "结果正确", "check");
+          correct.addEventListener("click", () => submitFeedback(requestId, true));
+          const wrong = button("xd-btn xd-btn--ghost", "识别有误", "alert");
+          wrong.addEventListener("click", () => showFeedbackFlow(requestId));
+          actions.append(correct, wrong);
+          result.append(actions);
+        }
+
+        $("emptyResult").hidden = true;
+        $("loadingResult").hidden = true;
+        result.hidden = false;
+        setTone($("resultState"), "已完成", "success");
       }
 
       async function recognize() {
         if (!selectedFile) return;
         $("recognizeButton").disabled = true;
-        $("emptyResult").style.display = "none";
-        $("resultContent").classList.remove("visible");
-        $("loadingResult").classList.add("visible");
+        $("emptyResult").hidden = true;
+        $("resultContent").hidden = true;
+        $("loadingResult").hidden = false;
+        setTone($("resultState"), "识别中", "brand");
         try {
           const form = new FormData();
           form.append("file", selectedFile, selectedFile.name || "leaf.jpg");
@@ -617,25 +1376,28 @@
           renderPrediction(result);
           loadHistory(0, true);
         } catch (error) {
-          $("loadingResult").classList.remove("visible");
-          $("emptyResult").style.display = "block";
-          showNotice(error.message || "识别失败，请检查网络和服务地址。");
+          showEmptyResult();
+          showNotice(error.message || "识别失败，请检查网络和服务地址。", "error");
         } finally {
           $("recognizeButton").disabled = !selectedFile;
         }
       }
       $("recognizeButton").addEventListener("click", recognize);
 
+      /* ---------- 纠错反馈 ---------- */
       function showFeedbackFlow(requestId) {
-        if (!requestId) return showNotice("记录编号缺失，无法提交反馈。");
+        if (!requestId) return showNotice("记录编号缺失，无法提交反馈。", "error");
         currentFeedbackStage = "start";
+        const existing = $("feedbackFlow");
+        if (existing) existing.remove();
         const flow = document.createElement("div");
         flow.id = "feedbackFlow";
-        flow.className = "feedback-flow visible";
+        flow.className = "feedback-flow";
         $("resultContent").append(flow);
         renderFeedbackStage(flow, requestId);
         flow.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
+
       function renderFeedbackStage(flow, requestId) {
         flow.replaceChildren();
         if (currentFeedbackStage === "done") {
@@ -647,75 +1409,63 @@
         if (currentFeedbackStage === "start") {
           const title = document.createElement("p");
           title.textContent = "你知道正确的病害吗？";
-          const known = document.createElement("button");
-          known.className = "button small";
-          known.type = "button";
-          known.textContent = "我知道，选择作物";
+          const known = button("xd-btn xd-btn--primary", "我知道，选择作物");
           known.addEventListener("click", async () => {
             try {
               if (!classes.length) classes = await request("/classes");
               currentFeedbackStage = "crop";
               renderFeedbackStage(flow, requestId);
-            } catch (error) { showNotice(error.message || "暂时无法读取类别目录。"); }
+            } catch (error) { showNotice(error.message || "暂时无法读取类别目录。", "error"); }
           });
-          const uncertain = document.createElement("button");
-          uncertain.className = "button quiet small";
-          uncertain.type = "button";
-          uncertain.textContent = "不确定，只记录识别错误";
+          const uncertain = button("xd-btn xd-btn--ghost", "不确定，只记录识别错误");
           uncertain.addEventListener("click", () => submitFeedback(requestId, false, null, flow));
-          flow.append(title, known, document.createTextNode(" "), uncertain);
+          flow.append(title, known, uncertain);
           return;
         }
         if (currentFeedbackStage === "crop") {
-          const back = document.createElement("button");
-          back.className = "flow-back";
-          back.type = "button";
-          back.textContent = "← 返回";
-          back.addEventListener("click", () => { currentFeedbackStage = "start"; renderFeedbackStage(flow, requestId); });
           const title = document.createElement("p");
           title.textContent = "选择作物";
           const list = document.createElement("div");
           list.className = "choice-list";
           [...new Set(classes.map((item) => item.crop_cn).filter(Boolean))].sort().forEach((crop) => {
-            const button = document.createElement("button");
-            button.className = "choice";
-            button.type = "button";
-            button.textContent = crop;
-            button.addEventListener("click", () => { currentFeedbackStage = `disease:${crop}`; renderFeedbackStage(flow, requestId); });
-            list.append(button);
+            const choice = button("choice", crop);
+            choice.addEventListener("click", () => {
+              currentFeedbackStage = `disease:${crop}`;
+              renderFeedbackStage(flow, requestId);
+            });
+            list.append(choice);
           });
-          flow.append(back, title, list);
+          flow.append(backButton("返回", () => {
+            currentFeedbackStage = "start";
+            renderFeedbackStage(flow, requestId);
+          }), title, list);
           return;
         }
         const crop = currentFeedbackStage.slice("disease:".length);
-        const back = document.createElement("button");
-        back.className = "flow-back";
-        back.type = "button";
-        back.textContent = `← ${crop}`;
-        back.addEventListener("click", () => { currentFeedbackStage = "crop"; renderFeedbackStage(flow, requestId); });
         const title = document.createElement("p");
         title.textContent = "选择具体病害";
         const list = document.createElement("div");
         list.className = "choice-list diseases";
         classes.filter((item) => item.crop_cn === crop).forEach((item) => {
-          const button = document.createElement("button");
-          button.className = "choice";
-          button.type = "button";
-          button.textContent = item.label_cn || item.label;
-          button.addEventListener("click", () => submitFeedback(requestId, false, item.label, flow));
-          list.append(button);
+          const choice = button("choice", item.label_cn || item.label);
+          choice.addEventListener("click", () => submitFeedback(requestId, false, item.label, flow));
+          list.append(choice);
         });
-        flow.append(back, title, list);
+        flow.append(backButton(crop, () => {
+          currentFeedbackStage = "crop";
+          renderFeedbackStage(flow, requestId);
+        }), title, list);
       }
+
       async function submitFeedback(requestId, isCorrect, trueLabel = null, flow = null) {
-        if (!requestId) return showNotice("记录编号缺失，无法提交反馈。");
+        if (!requestId) return showNotice("记录编号缺失，无法提交反馈。", "error");
         try {
           await request("/feedback", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ request_id: requestId, is_correct: isCorrect, true_label: trueLabel }),
           });
-          showNotice("感谢反馈。", true);
+          showNotice("感谢反馈。", "success");
           if (flow) {
             currentFeedbackStage = "done";
             renderFeedbackStage(flow, requestId);
@@ -724,68 +1474,143 @@
             currentPrediction.feedback = { is_correct: isCorrect, true_label: trueLabel };
           }
           loadHistory(historyOffset, true);
-        } catch (error) { showNotice(error.message || "反馈未提交，请重试。"); }
+        } catch (error) { showNotice(error.message || "反馈未提交，请重试。", "error"); }
+      }
+
+      /* ---------- 识别记录 ---------- */
+      function revokeHistoryUrls() {
+        historyUrls.forEach((url) => URL.revokeObjectURL(url));
+        historyUrls = [];
+      }
+      function revokeDetailUrl() {
+        if (detailUrl) {
+          URL.revokeObjectURL(detailUrl);
+          detailUrl = null;
+        }
+      }
+      function skeletonRows(count = 4) {
+        const fragment = document.createDocumentFragment();
+        for (let index = 0; index < count; index += 1) {
+          const row = document.createElement("div");
+          row.className = "card history-row history-row--skeleton";
+          row.innerHTML = '<span class="xd-shimmer shimmer-thumb"></span><span class="history-main"><span class="xd-shimmer" style="width:52%"></span><span class="xd-shimmer" style="width:34%"></span></span>';
+          fragment.append(row);
+        }
+        return fragment;
+      }
+      function emptyState(iconName, title, sub, actionLabel, onAction) {
+        const wrap = document.createElement("div");
+        wrap.className = "card xd-empty";
+        const slot = document.createElement("span");
+        slot.className = "empty-icon";
+        slot.innerHTML = icon(iconName, 24);
+        const heading = document.createElement("p");
+        heading.className = "empty-title";
+        heading.textContent = title;
+        const text = document.createElement("p");
+        text.className = "empty-sub";
+        text.textContent = sub;
+        wrap.append(slot, heading, text);
+        if (actionLabel) {
+          const action = button("xd-btn xd-btn--primary", actionLabel);
+          action.addEventListener("click", onAction);
+          wrap.append(action);
+        }
+        return wrap;
       }
 
       async function renderHistoryRow(record) {
         const row = document.createElement("div");
-        row.className = "history-row";
+        row.className = "card card--clickable history-row";
         row.tabIndex = 0;
         row.setAttribute("role", "button");
-        row.setAttribute("aria-label", `${record.top3?.[0]?.label_cn || record.top1_label || "识别记录"}，${formatDate(record.created_at)}`);
+        const top = record.top3?.[0];
+        const title = top?.label_cn || record.top1_label || "未识别";
+        row.setAttribute("aria-label", `${title}，${formatDate(record.created_at)}`);
+
         const image = document.createElement("img");
         image.className = "history-thumb";
         image.alt = "";
+        image.loading = "lazy";
         image.src = "/leaf-placeholder.svg";
         const blob = await photoDb.get(record.id);
-        if (blob) image.src = URL.createObjectURL(blob);
-        const text = document.createElement("div");
-        const top = record.top3?.[0];
-        const title = document.createElement("p");
-        title.className = "history-title";
-        title.textContent = top?.label_cn || record.top1_label || "未识别";
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          historyUrls.push(url);
+          image.src = url;
+        }
+
+        const main = document.createElement("div");
+        main.className = "history-main";
+        const name = document.createElement("p");
+        name.className = "history-title";
+        name.textContent = title;
         const meta = document.createElement("p");
         meta.className = "history-meta";
-        const feedback = record.feedback ? (record.feedback.is_correct ? " · 已确认" : " · 已纠错") : "";
-        meta.textContent = `${formatDate(record.created_at)}${feedback}`;
-        text.append(title, meta);
+        const feedback = record.feedback ? (record.feedback.is_correct ? "已确认" : "已纠错") : "未反馈";
+        meta.textContent = `${formatDate(record.created_at)} · ${feedback}`;
+        main.append(name, meta);
+
+        const side = document.createElement("div");
+        side.className = "history-side";
         const probability = document.createElement("span");
         probability.className = "history-prob";
         probability.textContent = percent(top?.prob ?? record.top1_prob);
-        row.append(image, text, probability);
+        const chevron = document.createElement("span");
+        chevron.className = "history-chevron";
+        chevron.innerHTML = icon("chevronRight");
+        side.append(probability, chevron);
+
+        row.append(image, main, side);
         const open = () => openRecordDetail(record);
         row.addEventListener("click", open);
-        row.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            open();
+          }
+        });
         return row;
       }
+
       async function loadHistory(offset = 0, quiet = false) {
         if (!quiet) {
-          $("historyList").innerHTML = '<div class="empty-state"><span class="spinner" aria-hidden="true"></span><p>正在读取记录…</p></div>';
-          $("detailView").classList.remove("visible");
+          $("historyList").replaceChildren(skeletonRows());
+          $("detailView").hidden = true;
+          revokeDetailUrl();
         }
         try {
           const page = await request(`/history?limit=${PAGE_SIZE}&offset=${offset}`);
           historyItems = page.items || [];
           historyTotal = Number(page.total) || 0;
           historyOffset = Number(page.offset) || 0;
-          $("historyCount").textContent = `共 ${historyTotal} 条`;
+          $("historyCount").textContent = historyTotal ? `共 ${historyTotal} 条记录` : "这台设备还没有识别记录";
           $("clearHistory").hidden = historyTotal === 0;
+
           const list = $("historyList");
+          revokeHistoryUrls();
           list.replaceChildren();
           if (!historyItems.length) {
-            list.innerHTML = '<div class="empty-state"><strong>还没有识别记录</strong><p>拍一张叶片照片，记录会出现在这里。</p><button class="button" type="button" data-go-recognize>去识别</button></div>';
-            list.querySelector("[data-go-recognize]").addEventListener("click", () => switchPage("recognize"));
+            list.append(emptyState("history", "还没有识别记录", "拍一张叶片照片，记录会出现在这里。", "去识别", () => switchPage("recognize")));
           } else {
             for (const record of historyItems) list.append(await renderHistoryRow(record));
           }
-          $("historyPager").hidden = historyTotal <= PAGE_SIZE;
+
+          const showPager = historyTotal > PAGE_SIZE;
+          $("historyPager").hidden = !showPager;
+          if (showPager) {
+            const from = historyOffset + 1;
+            const to = Math.min(historyOffset + historyItems.length, historyTotal);
+            $("pagerInfo").textContent = `第 ${from}–${to} 条 / 共 ${historyTotal} 条`;
+          }
           $("prevPage").disabled = historyOffset === 0;
           $("nextPage").disabled = historyOffset + PAGE_SIZE >= historyTotal;
         } catch (error) {
-          if (!quiet) $("historyList").innerHTML = '<div class="empty-state"><strong>记录读取失败</strong><p>检查服务连接后重试。</p><button class="button secondary" type="button" data-retry-history>重试</button></div>';
-          const retry = $("historyList").querySelector("[data-retry-history]");
-          if (retry) retry.addEventListener("click", () => loadHistory(offset));
-          showNotice(error.message || "读取历史失败。");
+          if (!quiet) {
+            revokeHistoryUrls();
+            $("historyList").replaceChildren(emptyState("alert", "记录读取失败", "检查服务连接后重试。", "重试", () => loadHistory(offset)));
+          }
+          showNotice(error.message || "读取历史失败。", "error");
         }
       }
       $("refreshHistory").addEventListener("click", () => loadHistory(0));
@@ -795,60 +1620,80 @@
       async function openRecordDetail(record) {
         const detail = $("detailView");
         detail.replaceChildren();
-        detail.classList.add("visible");
-        const back = document.createElement("button");
-        back.className = "flow-back";
-        back.type = "button";
-        back.textContent = "← 返回记录列表";
-        back.addEventListener("click", () => detail.classList.remove("visible"));
-        detail.append(back);
+        detail.hidden = false;
+        revokeDetailUrl();
+        detail.append(backButton("返回记录列表", () => {
+          detail.hidden = true;
+          revokeDetailUrl();
+        }));
+        const loading = document.createElement("p");
+        loading.className = "microcopy";
+        loading.textContent = "正在读取这条记录…";
+        detail.append(loading);
+
         try {
           const full = await request(`/history/${encodeURIComponent(record.id)}`);
+          const body = document.createElement("div");
+          body.className = "dialog-body";
+
           const blob = await photoDb.get(full.id);
           if (blob) {
             const image = document.createElement("img");
             image.className = "detail-image";
             image.alt = "本机保存的叶片照片";
-            image.src = URL.createObjectURL(blob);
-            detail.append(image);
+            detailUrl = URL.createObjectURL(blob);
+            image.src = detailUrl;
+            body.append(image);
           }
+
           const top = full.top3?.[0];
-          const title = document.createElement("h2");
+          const title = document.createElement("h3");
+          title.className = "detail-title";
           title.textContent = top?.label_cn || full.top1_label || "识别记录";
-          detail.append(title);
+          body.append(title);
+
           const candidates = document.createElement("div");
           candidates.className = "candidate-list";
           (full.top3 || []).forEach((item) => candidates.append(createCandidate(item)));
-          detail.append(candidates);
+          body.append(candidates);
+
           const values = document.createElement("dl");
           values.className = "detail-values";
-          const entries = [
+          [
             ["时间", formatDate(full.created_at)],
             ["模型", full.model_name || "—"],
             ["推理耗时", `${Math.round(Number(full.elapsed_ms) || 0)} ms`],
-            ["反馈", full.feedback ? (full.feedback.is_correct ? "已确认正确" : `已纠错${full.feedback.true_label ? `：${full.feedback.true_label}` : ""}`) : "未反馈"],
-          ];
-          entries.forEach(([label, value]) => {
-            const dt = document.createElement("dt"); dt.textContent = label;
-            const dd = document.createElement("dd"); dd.textContent = value;
+            ["反馈", full.feedback
+              ? (full.feedback.is_correct ? "已确认正确" : `已纠错${full.feedback.true_label ? `：${full.feedback.true_label}` : ""}`)
+              : "未反馈"],
+          ].forEach(([label, value]) => {
+            const dt = document.createElement("dt");
+            dt.textContent = label;
+            const dd = document.createElement("dd");
+            dd.textContent = value;
             values.append(dt, dd);
           });
-          detail.append(values);
-          const feedback = document.createElement("button");
-          feedback.className = "button secondary small";
-          feedback.type = "button";
-          feedback.textContent = "提交纠错";
-          feedback.addEventListener("click", () => {
-            switchPage("recognize");
-            showFeedbackFlow(full.id);
-          });
-          if (!full.feedback) detail.append(feedback);
+          body.append(values);
+
+          if (!full.feedback) {
+            const feedback = button("xd-btn xd-btn--secondary", "提交纠错", "alert");
+            feedback.addEventListener("click", () => {
+              switchPage("recognize");
+              try {
+                renderPrediction(full, true);
+                showFeedbackFlow(full.id);
+              } catch (error) {
+                showNotice(error.message || "这条记录没有候选结果。", "error");
+              }
+            });
+            body.append(feedback);
+          }
+
+          loading.remove();
+          detail.append(body);
           detail.scrollIntoView({ behavior: "smooth", block: "start" });
         } catch (error) {
-          const message = document.createElement("p");
-          message.className = "about-copy";
-          message.textContent = error.message || "无法读取这条记录。";
-          detail.append(message);
+          loading.textContent = error.message || "无法读取这条记录。";
         }
       }
 
@@ -860,71 +1705,83 @@
           await photoDb.clear();
           historyItems = [];
           historyTotal = 0;
-          $("detailView").classList.remove("visible");
+          $("detailView").hidden = true;
+          revokeDetailUrl();
           await loadHistory(0);
-          showNotice(`已清空 ${result.deleted || 0} 条记录。`, true);
-        } catch (error) { showNotice(error.message || "清空失败。"); }
+          showNotice(`已清空 ${result.deleted || 0} 条记录。`, "success");
+        } catch (error) { showNotice(error.message || "清空失败。", "error"); }
       });
+
+      /* ---------- 关于 ---------- */
+      function appendInfoRow(parent, key, value) {
+        const row = document.createElement("div");
+        row.className = "info-row";
+        const name = document.createElement("span");
+        name.textContent = key;
+        const text = document.createElement("span");
+        text.textContent = value;
+        row.append(name, text);
+        parent.append(row);
+      }
+      function fillInfoRows(parent, entries) {
+        parent.replaceChildren();
+        entries.forEach(([key, value]) => appendInfoRow(parent, key, value));
+      }
 
       async function loadAbout() {
         try {
           const [health, stats] = await Promise.all([request("/health"), request("/stats")]);
-          $("modelInfo").innerHTML = "";
-          [
+          fillInfoRows($("modelInfo"), [
             ["连接状态", "在线"],
             ["模型结构", health.architecture || health.model || "—"],
             ["推理后端", health.model || "—"],
             ["类别数量", `${health.classes || 0} 种`],
             ["模型版本", health.version || "—"],
             ["输入尺寸", `${health.img_size || 224} × ${health.img_size || 224}`],
-          ].forEach(([key, value]) => appendInfoRow($("modelInfo"), key, value));
-          $("statsInfo").innerHTML = "";
-          [
+          ]);
+          fillInfoRows($("statsInfo"), [
             ["识别次数", String(stats.predictions ?? 0)],
             ["收到反馈", String(stats.feedback ?? 0)],
             ["确认正确", String(stats.feedback_correct ?? 0)],
             ["匿名设备数", String(stats.users ?? 0)],
-          ].forEach(([key, value]) => appendInfoRow($("statsInfo"), key, value));
+          ]);
         } catch (error) {
-          $("modelInfo").innerHTML = "";
-          appendInfoRow($("modelInfo"), "连接状态", "暂不可用");
-          $("statsInfo").innerHTML = "";
-          appendInfoRow($("statsInfo"), "统计数据", "暂不可用");
-          showNotice(error.message || "无法读取服务信息。");
+          fillInfoRows($("modelInfo"), [["连接状态", "暂不可用"]]);
+          fillInfoRows($("statsInfo"), [["统计数据", "暂不可用"]]);
+          showNotice(error.message || "无法读取服务信息。", "error");
         }
       }
-      function appendInfoRow(parent, key, value) {
-        const row = document.createElement("div");
-        row.className = "info-row";
-        const name = document.createElement("span"); name.textContent = key;
-        const text = document.createElement("span"); text.textContent = value;
-        row.append(name, text);
-        parent.append(row);
-      }
+      $("refreshAbout").addEventListener("click", loadAbout);
 
+      /* ---------- 连接 ---------- */
       async function connect() {
-        const base = normalizeBase($("apiBase").value);
-        if (!/^https?:\/\//i.test(base)) return showNotice("请输入以 http:// 或 https:// 开头的服务地址。");
-        localStorage.setItem(STORAGE_API, base);
-        $("apiBase").value = base;
+        const input = $("apiBase");
+        const base = normalizeBase(input.value);
+        if (!/^https?:\/\//i.test(base)) return showNotice("请输入以 http:// 或 https:// 开头的服务地址。", "error");
+        apiBase = base;
+        try { localStorage.setItem(STORAGE_API, base); } catch (_) { /* 忽略 */ }
+        input.value = base;
         $("apiDocs").href = `${base}/docs`;
         setConnection(null, "正在连接");
         try {
           await request(`/users/${encodeURIComponent(deviceId)}`, { method: "POST" });
           const health = await request("/health");
-          setConnection(true, `${health.architecture || health.model} · 在线`);
+          setConnection(true, `${health.architecture || health.model || "服务"} · 在线`);
           classes = await request("/classes").catch(() => classes);
-          if (document.querySelector('[data-page="about"][aria-current="page"]')) loadAbout();
-          showNotice("服务连接成功。", true);
+          if (currentPage() === "about") loadAbout();
+          showNotice("服务连接成功。", "success");
         } catch (error) {
           setConnection(false, "服务未连接");
-          showNotice(error.message || "无法连接服务，请检查地址和网络。");
+          showNotice(error.message || "无法连接服务，请检查地址和网络。", "error");
         }
       }
       $("connectButton").addEventListener("click", connect);
       $("apiBase").addEventListener("keydown", (event) => { if (event.key === "Enter") connect(); });
-      $("refreshAbout").addEventListener("click", loadAbout);
 
+      /* ---------- 启动 ---------- */
+      fillInfoRows($("modelInfo"), [["连接状态", "读取中"]]);
+      fillInfoRows($("statsInfo"), [["统计数据", "读取中"]]);
+      showEmptyResult();
       connect();
     })();
   </script>
